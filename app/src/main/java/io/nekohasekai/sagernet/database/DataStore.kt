@@ -39,7 +39,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
             )
         }
     }
-    val profileCacheStore = RoomPreferenceDataStore(TempDatabase.profileCacheDao)
+    val profileCacheStore by lazy { RoomPreferenceDataStore(TempDatabase.profileCacheDao) }
 
     // last used, but may not be running
     var currentProfile: Long

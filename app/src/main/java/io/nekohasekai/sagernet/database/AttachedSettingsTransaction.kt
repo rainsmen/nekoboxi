@@ -2,6 +2,7 @@ package io.nekohasekai.sagernet.database
 
 import androidx.sqlite.db.SupportSQLiteDatabase
 import io.nekohasekai.sagernet.database.preference.PublicDatabase
+import io.nekohasekai.sagernet.database.preference.RoomPreferenceDataStore
 import io.nekohasekai.sagernet.ktx.Logs
 import java.util.concurrent.Callable
 
@@ -37,7 +38,7 @@ object AttachedSettingsTransaction {
         } finally {
             // Closing the private connection removes attachments even after rollback or cleanup failure.
             runCatching { isolated.close() }.onFailure(Logs::w)
-            DataStore.configurationStore.invalidateCache()
+            runCatching { RoomPreferenceDataStore.invalidateAllCaches() }.onFailure(Logs::w)
             runCatching { profiles.invalidationTracker.notifyObserversByTableNames("proxy_entities", "proxy_groups", "rules") }.onFailure(Logs::w)
             runCatching { settings.invalidationTracker.notifyObserversByTableNames("KeyValuePair") }.onFailure(Logs::w)
         }

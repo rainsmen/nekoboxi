@@ -136,6 +136,6 @@ class NaiveMappingTest {
         val tls = map["tls"] as Map<*, *>
         assertEquals(true, tls["enabled"])
         assertEquals("sni.example", tls["server_name"])
-        assertTrue((tls["certificate"] as List<*>).isNotEmpty())
+        assertTrue((tls["certificate"] as String).contains("BEGIN CERTIFICATE"))
     }
 }

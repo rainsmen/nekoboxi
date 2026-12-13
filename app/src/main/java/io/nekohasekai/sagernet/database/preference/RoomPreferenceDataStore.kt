@@ -1,11 +1,33 @@
 package io.nekohasekai.sagernet.database.preference
 
 import androidx.preference.PreferenceDataStore
+import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 
 @Suppress("MemberVisibilityCanBePrivate", "unused")
 open class RoomPreferenceDataStore(private val kvPairDao: KeyValuePair.Dao) :
     PreferenceDataStore() {
+
+    companion object {
+        private val instances = CopyOnWriteArrayList<WeakReference<RoomPreferenceDataStore>>()
+
+        fun invalidateAllCaches() {
+            val iterator = instances.iterator()
+            for (ref in iterator) {
+                val store = ref.get()
+                if (store == null) {
+                    instances.remove(ref)
+                } else {
+                    store.invalidateCache()
+                }
+            }
+        }
+    }
+
+    init {
+        instances.add(WeakReference(this))
+    }
 
     private val cache = ConcurrentHashMap<String, Any>()
     private val NULL_SENTINEL = Any()
