@@ -267,7 +267,7 @@ class MainActivity : ThemedActivity(),
             .setPositiveButton(R.string.action_download) { _, _ ->
                 showDownloadDialog(pluginEntity)
             }
-            .setNeutralButton(android.R.string.cancel, null)
+            .setNegativeButton(android.R.string.cancel, null)
             .setNeutralButton(R.string.action_learn_more) { _, _ ->
                 launchCustomTab("https://matsuridayo.github.io/nb4a-plugin/")
             }
@@ -370,10 +370,11 @@ class MainActivity : ThemedActivity(),
         msg: String? = null,
         animate: Boolean = false,
     ) {
+        val previousState = DataStore.serviceState
         DataStore.serviceState = state
         if (state == BaseService.State.Connecting || state == BaseService.State.Stopped) pendingPerAppReload = false
 
-        binding.fab.changeState(state, DataStore.serviceState, animate)
+        binding.fab.changeState(state, previousState, animate)
         binding.stats.changeState(state)
         if (state.canStop) binding.fab.show()
         val pending = if (state == BaseService.State.Stopped)

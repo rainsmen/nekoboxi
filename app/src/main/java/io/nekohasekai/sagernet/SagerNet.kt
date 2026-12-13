@@ -75,6 +75,12 @@ class SagerNet : Application(),
             runOnDefaultDispatcher {
                 runCatching { PackageCache.register(); PackageCache.awaitLoadSync() }.onFailure(Logs::w)
                 cleanWebview()
+                if (isMainProcess) {
+                    runCatching {
+                        noBackupFilesDir.listFiles { _, name -> name.startsWith("cache-test-") && name.contains(".db") }
+                            ?.forEach { it.delete() }
+                    }.onFailure(Logs::w)
+                }
             }
         }
 

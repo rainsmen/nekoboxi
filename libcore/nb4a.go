@@ -26,7 +26,9 @@ func NekoLogPrintln(s string) {
 }
 
 func NekoLogClear() {
-	neko_log.LogWriter.Truncate()
+	if neko_log.LogWriter != nil {
+		neko_log.LogWriter.Truncate()
+	}
 }
 
 func ForceGc() {

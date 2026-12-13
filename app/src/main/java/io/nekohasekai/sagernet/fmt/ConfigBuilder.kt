@@ -61,6 +61,7 @@ class ConfigBuildResult(
     var profileTagMap: Map<Long, String>,
     val selectorGroupId: Long,
     val temporaryStateDirectory: java.io.File? = null,
+    val temporaryCacheFile: java.io.File? = null,
 ) {
     data class IndexEntity(var chain: LinkedHashMap<Int, ProxyEntity>)
 }
@@ -70,6 +71,8 @@ fun buildConfig(
 ): ConfigBuildResult {
     val testState = if (forTest) java.io.File(io.nekohasekai.sagernet.ktx.app.noBackupFilesDir,
         "tailscale-tests/${java.util.UUID.randomUUID()}") else null
+    val testCacheDb = if (forTest) java.io.File(io.nekohasekai.sagernet.ktx.app.noBackupFilesDir,
+        "cache-test-${System.nanoTime()}.db") else null
     fun isolateTestState(value: String): String {
         if (testState == null) return value
         val json = org.json.JSONObject(value)
@@ -95,7 +98,7 @@ fun buildConfig(
                 proxy.id, //
                 mapOf(TAG_PROXY to listOf(proxy)), //
                 mapOf(proxy.id to TAG_PROXY), //
-                -1L, testState
+                -1L, testState, testCacheDb
             )
         }
     }
@@ -184,7 +187,7 @@ fun buildConfig(
             forTest -> ExperimentalOptions().apply {
                 cache_file = CacheFile().apply {
                     enabled = true
-                    path = "cache-test-${System.nanoTime()}.db"
+                    path = testCacheDb!!.name
                 }
             }
             else -> ExperimentalOptions().apply {
@@ -886,7 +889,8 @@ fun buildConfig(
             trafficMap,
             tagMap,
             if (buildSelector) group.id else -1L,
-            testState
+            testState,
+            testCacheDb
         )
     }
 

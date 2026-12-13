@@ -269,6 +269,10 @@ func (w *boxPlatformInterfaceWrapper) CreateBridge(options *libbox.BridgeOptions
 	return nil, errors.ErrUnsupported
 }
 
+func (w *boxPlatformInterfaceWrapper) UnderAppStore() bool {
+	return false
+}
+
 // io.Writer
 
 var disableSingBoxLog = false
@@ -294,7 +298,9 @@ func (w *boxPlatformLogWriterWrapper) WriteMessage(level uint8, message string) 
 	if !strings.HasSuffix(message, "\n") {
 		message += "\n"
 	}
-	neko_log.LogWriter.Write([]byte(message))
+	if neko_log.LogWriter != nil {
+		neko_log.LogWriter.Write([]byte(message))
+	}
 }
 
 func (i *stringIterator) Len() int32              { return int32(len(*i)) }

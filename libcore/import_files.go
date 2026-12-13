@@ -3,6 +3,8 @@ package libcore
 import (
 	"errors"
 	"os"
+
+	"github.com/sagernet/sing/service/filemanager"
 )
 
 var errImportedFile = errors.New("import-field:local_file")
@@ -15,6 +17,7 @@ type importFiles struct{}
 func (importFiles) BasePath(name string) string                         { return name }
 func (importFiles) TempPath() string                                    { return "" }
 func (importFiles) OpenFile(string, int, os.FileMode) (*os.File, error) { return nil, errImportedFile }
+func (importFiles) OpenRoot(string) (*filemanager.Root, error)         { return nil, errImportedFile }
 func (importFiles) Create(string) (*os.File, error)                     { return nil, errImportedFile }
 func (importFiles) CreateTemp(string) (*os.File, error)                 { return nil, errImportedFile }
 func (importFiles) Chown(string) error                                  { return errImportedFile }

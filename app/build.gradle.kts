@@ -55,8 +55,6 @@ dependencies {
     implementation(libs.androidx.browser)
     implementation(libs.androidx.swiperefreshlayout)
     implementation(libs.androidx.constraintlayout)
-    implementation(libs.androidx.navigation.fragment.ktx)
-    implementation(libs.androidx.navigation.ui.ktx)
     implementation(libs.androidx.preference.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.work.runtime.ktx)
@@ -75,7 +73,6 @@ dependencies {
     implementation(libs.material.about.library)
     implementation(libs.process.phoenix)
     implementation(libs.kryo)
-    implementation(libs.guava)
     implementation(libs.ini4j)
 
     implementation(libs.recyclerview.fastscroll) {
@@ -86,14 +83,12 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.room.ktx)
-    implementation(libs.roomigrant.lib)
-    ksp(libs.roomigrant.compiler)
 
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
-    testImplementation("androidx.room:room-testing:2.6.1")
+    testImplementation(libs.androidx.room.testing)
 }
 
 

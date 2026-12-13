@@ -8,3 +8,7 @@ import (
 
 func registerNaiveOutbound(registry *outbound.Registry) {
 }
+
+func SupportsNativeNaive() bool {
+	return false
+}

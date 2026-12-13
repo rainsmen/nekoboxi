@@ -147,11 +147,10 @@ class ConfigurationFragment @JvmOverloads constructor(
     }
 
     val updateSelectedCallback = object : ViewPager2.OnPageChangeCallback() {
-        override fun onPageScrolled(
-            position: Int, positionOffset: Float, positionOffsetPixels: Int
-        ) {
-            if (adapter.groupList.size > position) {
-                DataStore.selectedGroup = adapter.groupList[position].id
+        override fun onPageSelected(position: Int) {
+            val selectedId = adapter.groupList.getOrNull(position)?.id ?: return
+            runOnDefaultDispatcher {
+                DataStore.selectedGroup = selectedId
             }
         }
     }

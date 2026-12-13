@@ -18,6 +18,7 @@ class TestInstance(profile: ProxyEntity, val link: String, private val timeout: 
     BoxInstance(profile) {
 
     private var temporaryStateDirectory: java.io.File? = null
+    private var temporaryCacheFile: java.io.File? = null
     private var isolatedTailscale = false
 
     suspend fun doTest(): Int = kotlinx.coroutines.coroutineScope {
@@ -45,11 +46,17 @@ class TestInstance(profile: ProxyEntity, val link: String, private val timeout: 
         super.closeAndWait()
         // Preserve state if closing fails: an unfinished core may still own its files.
         temporaryStateDirectory?.deleteRecursively()
+        temporaryCacheFile?.let { cache ->
+            listOf("", "-wal", "-shm", ".lock").forEach { suffix ->
+                runCatching { java.io.File(cache.path + suffix).delete() }
+            }
+        }
     }
 
     override fun buildConfig() {
         config = buildConfig(profile, true)
         temporaryStateDirectory = config.temporaryStateDirectory
+        temporaryCacheFile = config.temporaryCacheFile
         val endpoints = org.json.JSONObject(config.config).optJSONArray("endpoints")
         isolatedTailscale = endpoints != null && (0 until endpoints.length()).any {
             endpoints.getJSONObject(it).optString("type") == "tailscale"

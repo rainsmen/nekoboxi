@@ -10,3 +10,7 @@ import (
 func registerNaiveOutbound(registry *outbound.Registry) {
 	naive.RegisterOutbound(registry)
 }
+
+func SupportsNativeNaive() bool {
+	return true
+}
