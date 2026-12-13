@@ -16,7 +16,6 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/matsuridayo/libneko/protect_server"
 	"github.com/matsuridayo/libneko/speedtest"
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/boxapi"
@@ -94,6 +93,7 @@ type BoxInstance struct {
 	platform *boxPlatformInterfaceWrapper
 
 	v2api        *boxapi.SbV2rayServer
+	v2apiPtr     atomic.Pointer[boxapi.SbV2rayServer]
 	stats        *resolvedStats
 	selector     *group.Selector
 	pauseManager pause.Manager
@@ -120,6 +120,7 @@ func NewSingBoxInstance(config string, localTransport LocalDNSTransport) (b *Box
 	var options option.Options
 	err = options.UnmarshalJSONContext(ctx, []byte(config))
 	if err != nil {
+		cancel()
 		return nil, fmt.Errorf("decode config: %v", err)
 	}
 
@@ -156,11 +157,17 @@ func (b *BoxInstance) Start() (err error) {
 	b.access.Lock()
 	defer b.access.Unlock()
 
-	defer device.DeferPanicToError("box.Start", func(err_ error) { err = err_ })
+	defer device.DeferPanicToError("box.Start", func(err_ error) {
+		b.state = 0
+		err = err_
+	})
 
 	if b.state == 0 {
+		if err = b.Box.Start(); err != nil {
+			return err
+		}
 		b.state = 1
-		return b.Box.Start()
+		return nil
 	}
 	return errors.New("already started")
 }
@@ -233,15 +240,17 @@ func (b *BoxInstance) SetV2rayStats(outbounds string) {
 		Enabled:   true,
 		Outbounds: strings.Split(outbounds, "\n"),
 	})
+	b.v2apiPtr.Store(b.v2api)
 	b.stats = &resolvedStats{delegate: b.v2api.StatsService()}
 	b.Box.Router().AppendTracker(b.stats)
 }
 
 func (b *BoxInstance) QueryStats(tag, direct string) int64 {
-	if b.v2api == nil {
+	v2api := b.v2apiPtr.Load()
+	if v2api == nil {
 		return 0
 	}
-	return b.v2api.QueryStats(fmt.Sprintf("outbound>>>%s>>>traffic>>>%s", tag, direct))
+	return v2api.QueryStats(fmt.Sprintf("outbound>>>%s>>>traffic>>>%s", tag, direct))
 }
 
 func (b *BoxInstance) SelectOutbound(tag string) bool {
@@ -308,16 +317,26 @@ func UrlTest(i *BoxInstance, link string, timeout int32) (latency int32, err err
 	return speedtest.UrlTest(client, link, timeout, speedtest.UrlTestStandard_RTT)
 }
 
-var protectCloser io.Closer
+var (
+	protectMu     sync.Mutex
+	protectCloser io.Closer
+)
 
 func goServeProtect(start bool, platform BoxPlatformInterface) {
+	protectMu.Lock()
+	defer protectMu.Unlock()
 	if protectCloser != nil {
-		protectCloser.Close()
+		_ = protectCloser.Close()
 		protectCloser = nil
 	}
-	if start {
-		protectCloser = protect_server.ServeProtect("protect_path", false, 0, func(fd int) {
-			platform.AutoDetectInterfaceControl(int32(fd))
+	if start && platform != nil {
+		closer, err := serveProtect("protect_path", func(fd int) error {
+			return platform.AutoDetectInterfaceControl(int32(fd))
 		})
+		if err != nil {
+			log.Println("protect_server:", err)
+			return
+		}
+		protectCloser = closer
 	}
 }

@@ -76,17 +76,15 @@ func InitCore(process, cachePath, internalAssets, externalAssets string,
 		extractAssets()
 	})
 
+	// Load external custom CA synchronously before any TLS connections run.
+	if pem, err := os.ReadFile(filepath.Join(externalAssetsPath, "ca.pem")); err == nil {
+		updateRootCACerts(pem)
+	}
+
 	// Set up some component
 	go func() {
 		defer device.DeferPanicToError("InitCore-go", func(err error) { log.Println(err) })
 		device.GoDebug(process)
-
-		// certs
-		pem, err := os.ReadFile(externalAssetsPath + "ca.pem")
-		if err == nil {
-			updateRootCACerts(pem)
-		}
-
 	}()
 }
 
@@ -120,6 +118,9 @@ func sendFdToProtect(fd int, path string) error {
 	}
 	if n != 1 {
 		return fmt.Errorf("socket closed unexpectedly")
+	}
+	if dummy[0] != 1 {
+		return fmt.Errorf("protect failed")
 	}
 	return nil
 }

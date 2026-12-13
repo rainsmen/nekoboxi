@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.system.OsConstants
 import androidx.annotation.MainThread
 import io.nekohasekai.sagernet.SagerNet
+import io.nekohasekai.sagernet.ktx.LogRedactor
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.utils.Commandline
 import kotlinx.coroutines.*
@@ -52,10 +53,10 @@ class GuardedProcessPool(
                 while (true) {
                     val monitoredProcess = process
                     thread(name = "stderr-$cmdName", isDaemon = true) {
-                        streamLogger(monitoredProcess.errorStream) { Libcore.nekoLogPrintln("[$cmdName] $it") }
+                        streamLogger(monitoredProcess.errorStream) { Libcore.nekoLogPrintln("[$cmdName] ${LogRedactor.redact(it)}") }
                     }
                     thread(name = "stdout-$cmdName", isDaemon = true) {
-                        streamLogger(monitoredProcess.inputStream) { Libcore.nekoLogPrintln("[$cmdName] $it") }
+                        streamLogger(monitoredProcess.inputStream) { Libcore.nekoLogPrintln("[$cmdName] ${LogRedactor.redact(it)}") }
                     }
                     thread(name = "exit-$cmdName", isDaemon = true) {
                         exitChannel.trySend(monitoredProcess.waitFor())

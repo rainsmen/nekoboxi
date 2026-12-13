@@ -5,7 +5,7 @@ import org.junit.Test
 
 class LogRedactorTest {
     @Test fun removesCredentialsFromConfigurationAndLinks() {
-        val input = """{"password":"secret-pw","uuid":"secret-uuid","private_key":"secret-key","auth_str":"secret-auth","obfs-password":"secret-obfs","token":"secret-token","realmToken":"secret-realm","obfuscation":"secret-obfuscation"}
+        val input = """{"password":"secret-pw","uuid":"secret-uuid","private_key":"secret-key","private_key_passphrase":"secret-passphrase","auth_key":"secret-ts","pre_shared_key":"secret-wg","presharedkey":"secret-wg2","secret":"secret-clash","auth_str":"secret-auth","obfs-password":"secret-obfs","token":"secret-token","realmToken":"secret-realm","obfuscation":"secret-obfuscation"}
             |failed hy2://user:secret-pw@example.com/?auth=secret-auth
             |vmess://encoded-secret
             |https://subscription.example/path/secret-token

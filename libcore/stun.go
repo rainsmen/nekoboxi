@@ -2,9 +2,9 @@ package libcore
 
 import (
 	"fmt"
-	"strings"
-
+	"libcore/device"
 	"libcore/stun"
+	"strings"
 )
 
 type StunResult struct {
@@ -16,6 +16,10 @@ func StunTest(server string) *StunResult {
 	//note: this library doesn't support stun1.l.google.com:19302
 	ret := &StunResult{}
 	var text string
+	defer device.DeferPanicToError("StunTest", func(err error) {
+		ret.Success = false
+		ret.Text = strings.TrimSpace(text + "\nError: " + err.Error())
+	})
 
 	// Old NAT Type Test
 	client := stun.NewClient()

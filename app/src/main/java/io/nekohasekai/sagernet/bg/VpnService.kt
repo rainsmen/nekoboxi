@@ -69,11 +69,16 @@ class VpnService : BaseVpnService(),
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (DataStore.serviceMode == Key.MODE_VPN && prepare(this) == null)
             return super<BaseService.Interface>.onStartCommand(intent, flags, startId)
+        if (data.notification == null) data.notification = createNotification(getString(R.string.service_preparing))
         try {
             if (DataStore.serviceMode == Key.MODE_VPN) startActivity(
                 Intent(this, VpnRequestActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } finally {
             stopRunner()
+            if (data.state == BaseService.State.Stopped) {
+                data.notification?.destroy()
+                data.notification = null
+            }
             // A rejected cold start has no runner to stop. End this start even while bound.
             stopSelf(startId)
         }
@@ -201,9 +206,11 @@ class VpnService : BaseVpnService(),
 
     fun updateUnderlyingNetwork(builder: Builder? = null) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
-            SagerNet.underlyingNetwork?.let {
-                builder?.setUnderlyingNetworks(arrayOf(SagerNet.underlyingNetwork))
-                    ?: setUnderlyingNetworks(arrayOf(SagerNet.underlyingNetwork))
+            val networks = SagerNet.underlyingNetwork?.let { arrayOf(it) }
+            if (builder != null) {
+                builder.setUnderlyingNetworks(networks)
+            } else {
+                setUnderlyingNetworks(networks)
             }
         }
     }
@@ -212,6 +219,14 @@ class VpnService : BaseVpnService(),
 
     override fun onDestroy() {
         DataStore.vpnService = null
+        runCatching { wakeLock?.release() }
+        wakeLock = null
+        runCatching { conn?.close() }
+        conn = null
+        if (data.closeReceiverRegistered) {
+            runCatching { unregisterReceiver(data.receiver) }
+            data.closeReceiverRegistered = false
+        }
         super.onDestroy()
         data.binder.close()
     }

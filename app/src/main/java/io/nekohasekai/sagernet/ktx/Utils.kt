@@ -47,7 +47,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import moe.matsuri.nb4a.utils.NGUtil
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import java.io.ByteArrayOutputStream
 import java.io.FileDescriptor
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.Socket
@@ -367,4 +370,29 @@ operator fun <K, V> MutableMap<K, V>.setValue(thisRef: K, property: KProperty<*>
 
     }
 
+}
+
+fun InputStream.readTextBounded(maxBytes: Long): String {
+    val buffer = ByteArray(8192)
+    val output = ByteArrayOutputStream()
+    var total = 0L
+    while (true) {
+        val read = read(buffer)
+        if (read < 0) break
+        total += read
+        if (total > maxBytes) {
+            throw java.io.IOException("Input exceeds $maxBytes bytes limit")
+        }
+        output.write(buffer, 0, read)
+    }
+    return output.toString(Charsets.UTF_8.name())
+}
+
+fun isAllowedExternalSubscriptionUrl(rawUrl: String): Boolean {
+    val parsed = rawUrl.trim().toHttpUrlOrNull() ?: return false
+    if (parsed.scheme != "http" && parsed.scheme != "https") return false
+    val host = parsed.host.lowercase().trim('[', ']')
+    if (host == "localhost" || host == "::1" || host == "0.0.0.0" || host == "10.0.2.2") return false
+    if (host.startsWith("127.")) return false
+    return true
 }

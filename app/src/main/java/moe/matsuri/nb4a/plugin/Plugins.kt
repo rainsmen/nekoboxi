@@ -6,8 +6,9 @@ import android.content.pm.PackageManager
 import android.content.pm.ProviderInfo
 import android.net.Uri
 import android.os.Build
-import android.widget.Toast
 import io.nekohasekai.sagernet.SagerNet
+import io.nekohasekai.sagernet.ktx.Logs
+import io.nekohasekai.sagernet.plugin.PluginManager
 import io.nekohasekai.sagernet.plugin.PluginManager.loadString
 import io.nekohasekai.sagernet.utils.PackageCache
 
@@ -53,9 +54,10 @@ object Plugins {
 
     fun getPlugin(pluginId: String): ProviderInfo? {
         if (pluginId.isBlank()) return null
-        getPluginExternal(pluginId)?.let { return it }
-        // internal so
-        return ProviderInfo().apply { authority = AUTHORITIES_PREFIX_NEKO_EXE }
+        if (PluginManager.hasInternalPlugin(pluginId)) {
+            return ProviderInfo().apply { authority = AUTHORITIES_PREFIX_NEKO_EXE }
+        }
+        return getPluginExternal(pluginId)
     }
 
     fun getPluginExternal(pluginId: String): ProviderInfo? {
@@ -66,6 +68,12 @@ object Plugins {
 
         // try PackageCache
         if (providers.isEmpty()) providers = getExtPluginNew(pluginId)
+
+        // Allow only known plugin package prefixes to avoid loading arbitrary third-party binaries.
+        providers = providers.filter {
+            it.packageName.startsWith(AUTHORITIES_PREFIX_SEKAI_EXE) ||
+                it.packageName.startsWith(AUTHORITIES_PREFIX_NEKO_EXE)
+        }
 
         // not found
         if (providers.isEmpty()) return null
@@ -80,7 +88,7 @@ object Plugins {
         if (providers.size > 1) {
             val message =
                 "Conflicting plugins found from: ${providers.joinToString { it.packageName }}"
-            Toast.makeText(SagerNet.application, message, Toast.LENGTH_LONG).show()
+            Logs.w(message)
         }
 
         return providers[0]

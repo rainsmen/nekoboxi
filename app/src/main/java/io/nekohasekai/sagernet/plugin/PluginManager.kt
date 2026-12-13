@@ -62,6 +62,8 @@ object PluginManager {
         return null
     }
 
+    fun hasInternalPlugin(pluginId: String): Boolean = initNativeInternal(pluginId) != null
+
     private fun initNativeInternal(pluginId: String): String? {
         fun soIfExist(soName: String): String? {
             val f = File(SagerNet.application.applicationInfo.nativeLibraryDir, soName)
@@ -79,11 +81,17 @@ object PluginManager {
     }
 
     private fun initNativeFaster(provider: ProviderInfo): String? {
+        val nativeLibDir = File(provider.applicationInfo.nativeLibraryDir).canonicalFile
         return provider.loadString(Plugins.METADATA_KEY_EXECUTABLE_PATH)
+            ?.takeIf { it.isNotBlank() && !it.startsWith("/") && !it.startsWith("\\") }
             ?.let { relativePath ->
-                File(provider.applicationInfo.nativeLibraryDir).resolve(relativePath).apply {
-                    check(canExecute())
-                }.absolutePath
+                val resolved = File(nativeLibDir, relativePath).canonicalFile
+                val basePrefix = nativeLibDir.path.let {
+                    if (it.endsWith(File.separator)) it else it + File.separator
+                }
+                check(resolved.path.startsWith(basePrefix)) { "Plugin executable escapes nativeLibraryDir" }
+                check(resolved.isFile && resolved.canExecute()) { "Plugin executable is not executable" }
+                resolved.absolutePath
             }
     }
 

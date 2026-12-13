@@ -16,6 +16,7 @@ import com.google.gson.ToNumberPolicy;
 import java.io.File;
 import java.io.RandomAccessFile;
 import java.lang.reflect.Method;
+import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -113,8 +114,9 @@ public class JavaUtil {
 
     @TargetApi(Build.VERSION_CODES.P)
     private static void tryLockOrRecreateFile(File file) {
-        try {
-            FileLock tryLock = new RandomAccessFile(file, "rw").getChannel().tryLock();
+        try (RandomAccessFile raf = new RandomAccessFile(file, "rw");
+             FileChannel channel = raf.getChannel()) {
+            FileLock tryLock = channel.tryLock();
             if (tryLock != null) {
                 tryLock.close();
             } else {

@@ -95,6 +95,7 @@ func (p *platformLocalDNSTransport) Exchange(ctx context.Context, message *mDNS.
 		done := make(chan struct{})
 		response := &ExchangeContext{
 			context: ctx,
+			doneCh:  done,
 			done: sync.OnceFunc(func() {
 				close(done)
 			}),
@@ -135,41 +136,75 @@ type ExchangeContext struct {
 	message   mDNS.Msg
 	addresses []netip.Addr
 	error     error
+	doneCh    <-chan struct{}
 	done      func()
+	once      sync.Once
 }
 
 func (c *ExchangeContext) OnCancel(callback Func) {
+	if callback == nil {
+		return
+	}
+	if c.doneCh != nil {
+		select {
+		case <-c.doneCh:
+			return
+		default:
+		}
+	}
 	go func() {
+		if c.doneCh != nil {
+			select {
+			case <-c.doneCh:
+				return
+			case <-c.context.Done():
+				select {
+				case <-c.doneCh:
+					return
+				default:
+				}
+				_ = callback.Invoke()
+			}
+			return
+		}
 		<-c.context.Done()
-		callback.Invoke()
+		_ = callback.Invoke()
 	}()
 }
 
 func (c *ExchangeContext) Success(result string) {
-	c.addresses = common.Map(common.Filter(strings.Split(result, "\n"), func(it string) bool {
-		return !common.IsEmpty(it)
-	}), func(it string) netip.Addr {
-		return M.ParseSocksaddrHostPort(it, 0).Unwrap().Addr
+	c.once.Do(func() {
+		c.addresses = common.Map(common.Filter(strings.Split(result, "\n"), func(it string) bool {
+			return !common.IsEmpty(it)
+		}), func(it string) netip.Addr {
+			return M.ParseSocksaddrHostPort(it, 0).Unwrap().Addr
+		})
+		c.done()
 	})
-	c.done()
 }
 
 func (c *ExchangeContext) RawSuccess(result []byte) {
-	err := c.message.Unpack(result)
-	if err != nil {
-		c.error = E.Cause(err, "parse response")
-	}
-	c.done()
+	c.once.Do(func() {
+		err := c.message.Unpack(result)
+		if err != nil {
+			c.error = E.Cause(err, "parse response")
+		}
+		c.done()
+	})
 }
 
 func (c *ExchangeContext) ErrorCode(code int32) {
-	c.error = dns.RcodeError(code)
-	c.done()
+	c.once.Do(func() {
+		c.error = dns.RcodeError(code)
+		c.done()
+	})
 }
 
 func (c *ExchangeContext) ErrnoCode(code int32) {
-	c.error = syscall.Errno(code)
-	c.done()
+	c.once.Do(func() {
+		c.error = syscall.Errno(code)
+		c.done()
+	})
 }
 
 func (t *platformLocalDNSTransport) Reset() {

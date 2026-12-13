@@ -22,6 +22,12 @@ class ProxyService : Service(), BaseService.Interface {
     }
 
     override fun onDestroy() {
+        runCatching { wakeLock?.release() }
+        wakeLock = null
+        if (data.closeReceiverRegistered) {
+            runCatching { unregisterReceiver(data.receiver) }
+            data.closeReceiverRegistered = false
+        }
         data.binder.close()
         super.onDestroy()
     }

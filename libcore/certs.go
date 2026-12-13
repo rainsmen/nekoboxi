@@ -10,15 +10,14 @@ import (
 var systemRoots *x509.CertPool
 
 func updateRootCACerts(pem []byte) {
-	x509.SystemCertPool()
-	roots := x509.NewCertPool()
-	if !roots.AppendCertsFromPEM(pem) {
+	pool, err := x509.SystemCertPool()
+	if err != nil || pool == nil {
+		pool = x509.NewCertPool()
+	}
+	if !pool.AppendCertsFromPEM(pem) {
 		log.Println("failed to append certificates from pem")
 		return
 	}
-	systemRoots = roots
+	systemRoots = pool
 	log.Println("external ca.pem was loaded")
 }
-
-//go:linkname initSystemRoots crypto/x509.initSystemRoots
-func initSystemRoots()

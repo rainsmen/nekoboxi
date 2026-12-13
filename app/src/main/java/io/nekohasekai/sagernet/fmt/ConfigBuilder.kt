@@ -1,6 +1,5 @@
 package io.nekohasekai.sagernet.fmt
 
-import android.widget.Toast
 import io.nekohasekai.sagernet.*
 import io.nekohasekai.sagernet.bg.VpnService
 import io.nekohasekai.sagernet.database.DataStore
@@ -28,6 +27,7 @@ import io.nekohasekai.sagernet.fmt.wireguard.WireGuardBean
 import io.nekohasekai.sagernet.fmt.wireguard.buildSingBoxEndpointWireguardBean
 import io.nekohasekai.sagernet.fmt.tailscale.buildSingBoxEndpointTailscaleBean
 import io.nekohasekai.sagernet.fmt.tailscale.TailscaleBean
+import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.isIpAddress
 import io.nekohasekai.sagernet.ktx.mkPort
 import moe.matsuri.nb4a.*
@@ -201,6 +201,7 @@ fun buildConfig(
                     clash_api = ClashAPIOptions().apply {
                         external_controller = "127.0.0.1:9090"
                         external_ui = "../files/yacd"
+                        secret = DataStore.getOrCreateClashApiSecret()
                     }
                 }
             }
@@ -605,11 +606,7 @@ fun buildConfig(
             // matches nothing, instead of silently dropping the app condition.
             val packageList = rule.packages.toList()
             if (packageList.isNotEmpty() && !isVPN) {
-                Toast.makeText(
-                    SagerNet.application,
-                    SagerNet.application.getString(R.string.route_need_vpn, rule.displayName()),
-                    Toast.LENGTH_SHORT
-                ).show()
+                Logs.w(SagerNet.application.getString(R.string.route_need_vpn, rule.displayName()))
             }
             val ruleSets = mutableListOf<RuleSet>()
 

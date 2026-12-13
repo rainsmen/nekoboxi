@@ -44,7 +44,7 @@ class BaseService {
 
     class Data internal constructor(val service: Interface) {
         @Volatile var state = State.Stopped
-        var proxy: ProxyInstance? = null
+        @Volatile var proxy: ProxyInstance? = null
         var notification: ServiceNotification? = null
         var pendingRestart = false
         var maintenanceRequested = false
@@ -103,11 +103,12 @@ class BaseService {
         AutoCloseable {
         private val callbacks = object : RemoteCallbackList<ISagerNetServiceCallback>() {
             override fun onCallbackDied(callback: ISagerNetServiceCallback?, cookie: Any?) {
+                if (callback != null) callbackIdMap.remove(callback)
                 super.onCallbackDied(callback, cookie)
             }
         }
 
-        val callbackIdMap = mutableMapOf<ISagerNetServiceCallback, Int>()
+        val callbackIdMap = java.util.concurrent.ConcurrentHashMap<ISagerNetServiceCallback, Int>()
 
         override val coroutineContext = Dispatchers.Main.immediate + Job()
 
@@ -115,7 +116,7 @@ class BaseService {
         override fun getProfileName(): String = data?.proxy?.displayProfileName ?: "Idle"
 
         override fun registerCallback(cb: ISagerNetServiceCallback, id: Int) {
-            if (!callbackIdMap.contains(cb)) {
+            if (!callbackIdMap.containsKey(cb)) {
                 callbacks.register(cb)
             }
             callbackIdMap[cb] = id
@@ -240,12 +241,10 @@ class BaseService {
         }
 
         override fun urlTest(): Int {
-            if (data?.proxy?.isInitialized() != true) {
-                error("core not started")
-            }
+            val proxy = data?.proxy?.takeIf { it.isInitialized() } ?: error("core not started")
             try {
                 return Libcore.urlTest(
-                    data!!.proxy!!.box, DataStore.connectionTestURL, 3000
+                    proxy.box, DataStore.connectionTestURL, 3000
                 )
             } catch (e: Exception) {
                 error(Protocols.genFriendlyMsg(e.readableMessage))
@@ -265,6 +264,7 @@ class BaseService {
         override fun close() {
             maintenanceRequests.keys.toList().forEach(::finishMaintenance)
             restartRequests.clear()
+            callbackIdMap.clear()
             callbacks.kill()
             cancel()
             data = null

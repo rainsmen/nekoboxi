@@ -67,16 +67,24 @@ func newChangeReqAttribute(changeIP bool, changePort bool) *attribute {
 //
 //	Figure 6: Format of XOR-MAPPED-ADDRESS Attribute
 func (v *attribute) xorAddr(transID []byte) *Host {
-	xorIP := make([]byte, 16)
-	for i := 0; i < len(v.value)-4; i++ {
-		xorIP[i] = v.value[i+4] ^ transID[i]
+	if len(v.value) < 8 || len(transID) < 8 {
+		return nil
 	}
 	family := uint16(v.value[1])
-	port := binary.BigEndian.Uint16(v.value[2:4])
-	// Truncate if IPv4, otherwise net.IP sometimes renders it as an IPv6 address.
-	if family == attributeFamilyIPv4 {
-		xorIP = xorIP[:4]
+	addrLen := 4
+	if family == attributeFamilyIPV6 {
+		addrLen = 16
+	} else if family != attributeFamilyIPv4 {
+		return nil
 	}
+	if len(v.value) < 4+addrLen || len(transID) < addrLen {
+		return nil
+	}
+	xorIP := make([]byte, addrLen)
+	for i := 0; i < addrLen; i++ {
+		xorIP[i] = v.value[i+4] ^ transID[i]
+	}
+	port := binary.BigEndian.Uint16(v.value[2:4])
 	x := binary.BigEndian.Uint16(transID[:2])
 	return &Host{family, net.IP(xorIP).String(), port ^ x}
 }
@@ -94,13 +102,22 @@ func (v *attribute) xorAddr(transID []byte) *Host {
 //
 //	Figure 5: Format of MAPPED-ADDRESS Attribute
 func (v *attribute) rawAddr() *Host {
+	if len(v.value) < 8 {
+		return nil
+	}
 	host := new(Host)
 	host.family = uint16(v.value[1])
 	host.port = binary.BigEndian.Uint16(v.value[2:4])
-	// Truncate if IPv4, otherwise net.IP sometimes renders it as an IPv6 address.
-	if host.family == attributeFamilyIPv4 {
-		v.value = v.value[:8]
+	switch host.family {
+	case attributeFamilyIPv4:
+		host.ip = net.IP(v.value[4:8]).String()
+	case attributeFamilyIPV6:
+		if len(v.value) < 20 {
+			return nil
+		}
+		host.ip = net.IP(v.value[4:20]).String()
+	default:
+		return nil
 	}
-	host.ip = net.IP(v.value[4:]).String()
 	return host
 }

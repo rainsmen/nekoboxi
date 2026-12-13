@@ -173,6 +173,9 @@ func (c *httpClient) TryH3Direct() {
 func (c *httpClient) KeepAlive() {
 	c.h1h2Transport.ForceAttemptHTTP2 = true
 	c.h1h2Transport.DisableKeepAlives = false
+	c.h1h2Transport.MaxIdleConns = 64
+	c.h1h2Transport.MaxIdleConnsPerHost = 16
+	c.h1h2Transport.IdleConnTimeout = 90 * time.Second
 }
 
 func (c *httpClient) NewRequest() HTTPRequest {
@@ -191,9 +194,20 @@ func (c *httpClient) Close() {
 type httpRequest struct {
 	*httpClient
 	request http.Request
+	tls     *tls.Config
+}
+
+func (r *httpRequest) tlsConfig() *tls.Config {
+	if r.tls != nil {
+		return r.tls
+	}
+	return &r.httpClient.tls
 }
 
 func (r *httpRequest) AllowInsecure() {
+	if r.tls == nil {
+		r.tls = r.httpClient.tls.Clone()
+	}
 	r.tls.InsecureSkipVerify = true
 }
 
@@ -236,7 +250,23 @@ func (r *httpRequest) Execute() (response HTTPResponse, err error) {
 	if r.tryH3Direct && !r.trySocks5 {
 		return r.doH3Direct()
 	}
-	raw, err := r.h1h2Client.Do(&r.request)
+	var raw *http.Response
+	if r.tls != nil {
+		transport := r.h1h2Transport.Clone()
+		transport.TLSClientConfig = r.tls
+		client := http.Client{
+			Transport: transport,
+			Timeout:   r.h1h2Client.Timeout,
+		}
+		raw, err = client.Do(&r.request)
+		if err != nil {
+			transport.CloseIdleConnections()
+		} else {
+			raw.Body = &cleanupBody{ReadCloser: raw.Body, cleanup: transport.CloseIdleConnections}
+		}
+	} else {
+		raw, err = r.h1h2Client.Do(&r.request)
+	}
 	if err != nil {
 		if raw != nil && raw.Body != nil {
 			raw.Body.Close()
@@ -361,7 +391,7 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 					conn.Close()
 					return nil, err
 				}
-				client, err := ech.NewECHClientConfig(host, &r.tls, gLocalDNSTransport).Client(ctx, conn)
+				client, err := ech.NewECHClientConfig(host, r.tlsConfig(), gLocalDNSTransport).Client(ctx, conn)
 				if err == nil {
 					err = client.HandshakeContext(ctx)
 				}
@@ -386,7 +416,7 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 			if err != nil {
 				return nil, err
 			}
-			transport := &http3.Transport{TLSClientConfig: r.tls.Clone(), QUICConfig: &quic.Config{MaxIdleTimeout: 10 * time.Second}}
+			transport := &http3.Transport{TLSClientConfig: r.tlsConfig().Clone(), QUICConfig: &quic.Config{MaxIdleTimeout: 10 * time.Second}}
 			response, err := (&http.Client{Transport: transport}).Do(request)
 			if err != nil {
 				transport.Close()

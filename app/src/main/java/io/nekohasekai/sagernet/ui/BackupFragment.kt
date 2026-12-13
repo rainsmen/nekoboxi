@@ -209,7 +209,7 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
         suspend fun invalid() = onMainDispatcher { snackbar(getString(R.string.invalid_backup_file)).show() }
         val text = try {
             val input = resolver.openInputStream(file) ?: throw java.io.IOException(getString(R.string.asset_cannot_read))
-            input.use { it.bufferedReader().readText() }
+            input.use { it.readTextBounded(64L * 1024 * 1024) }
         } catch (error: kotlinx.coroutines.CancellationException) { throw error }
         catch (error: Exception) { Logs.w(error); readFailed(error); return }
         val content = try {

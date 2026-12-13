@@ -90,7 +90,17 @@ object DataStore : OnPreferenceDataStoreChangeListener {
 
     var appTLSVersion by configurationStore.string(Key.APP_TLS_VERSION)
     var enableClashAPI by configurationStore.boolean(Key.ENABLE_CLASH_API)
+    var clashApiSecret by configurationStore.string(Key.CLASH_API_SECRET)
     var showBottomBar by configurationStore.boolean(Key.SHOW_BOTTOM_BAR)
+
+    fun getOrCreateClashApiSecret(): String {
+        clashApiSecret.takeIf { it.isNotBlank() }?.let { return it }
+        val bytes = ByteArray(16)
+        java.security.SecureRandom().nextBytes(bytes)
+        val generated = bytes.joinToString("") { "%02x".format(it) }
+        clashApiSecret = generated
+        return generated
+    }
 
     var allowInsecureOnRequest by configurationStore.boolean(Key.ALLOW_INSECURE_ON_REQUEST)
     var networkChangeResetConnections by configurationStore.boolean(Key.NETWORK_CHANGE_RESET_CONNECTIONS) { true }

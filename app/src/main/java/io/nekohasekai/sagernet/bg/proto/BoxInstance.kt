@@ -19,11 +19,13 @@ import io.nekohasekai.sagernet.fmt.trojan_go.TrojanGoBean
 import io.nekohasekai.sagernet.fmt.trojan_go.buildTrojanGoConfig
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.plugin.PluginManager
+import io.nekohasekai.sagernet.utils.Commandline
 import kotlinx.coroutines.*
 import libcore.BoxInstance
 import libcore.Libcore
 import moe.matsuri.nb4a.net.LocalResolverImpl
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 
 abstract class BoxInstance(
     val profile: ProxyEntity
@@ -37,6 +39,11 @@ abstract class BoxInstance(
     val externalInstances = hashMapOf<Int, AbstractInstance>()
     open lateinit var processes: GuardedProcessPool
     private var cacheFiles = ArrayList<File>()
+
+    companion object {
+        private val tempFileCounter = AtomicLong(0)
+        private fun nextTempId() = tempFileCounter.incrementAndGet()
+    }
     fun isInitialized(): Boolean {
         return ::config.isInitialized && ::box.isInitialized
     }
@@ -81,7 +88,7 @@ abstract class BoxInstance(
                         initPlugin("hysteria-plugin")
                         pluginConfigs[port] = profile.type to bean.buildHysteria1Config(port) {
                             File(
-                                app.cacheDir, "hysteria_" + SystemClock.elapsedRealtime() + ".ca"
+                                app.cacheDir, "hysteria_" + nextTempId() + ".ca"
                             ).apply {
                                 parentFile?.mkdirs()
                                 cacheFiles.add(this)
@@ -112,7 +119,7 @@ abstract class BoxInstance(
 
                     bean is TrojanGoBean -> {
                         val configFile = File(
-                            cacheDir, "trojan_go_" + SystemClock.elapsedRealtime() + ".json"
+                            cacheDir, "trojan_go_" + nextTempId() + ".json"
                         )
                         configFile.parentFile?.mkdirs()
                         configFile.writeText(config)
@@ -127,7 +134,7 @@ abstract class BoxInstance(
 
                     bean is MieruBean -> {
                         val configFile = File(
-                            cacheDir, "mieru_" + SystemClock.elapsedRealtime() + ".json"
+                            cacheDir, "mieru_" + nextTempId() + ".json"
                         )
 
                         configFile.parentFile?.mkdirs()
@@ -147,7 +154,7 @@ abstract class BoxInstance(
 
                     bean is NaiveBean -> {
                         val configFile = File(
-                            cacheDir, "naive_" + SystemClock.elapsedRealtime() + ".json"
+                            cacheDir, "naive_" + nextTempId() + ".json"
                         )
 
                         configFile.parentFile?.mkdirs()
@@ -160,7 +167,7 @@ abstract class BoxInstance(
                         // the SOCKS client) unless we hand it the pinned certificate.
                         if (bean.certificates.isNotBlank()) {
                             val certFile = File(
-                                cacheDir, "naive_" + SystemClock.elapsedRealtime() + ".pem"
+                                cacheDir, "naive_" + nextTempId() + ".pem"
                             )
                             certFile.writeText(bean.certificates)
                             cacheFiles.add(certFile)
@@ -176,7 +183,7 @@ abstract class BoxInstance(
 
                     bean is HysteriaBean -> {
                         val configFile = File(
-                            cacheDir, "hysteria_" + SystemClock.elapsedRealtime() + ".json"
+                            cacheDir, "hysteria_" + nextTempId() + ".json"
                         )
 
                         configFile.parentFile?.mkdirs()
@@ -194,7 +201,9 @@ abstract class BoxInstance(
                         )
 
                         if (bean.protocol == HysteriaBean.PROTOCOL_FAKETCP) {
-                            commands.addAll(0, listOf("su", "-c"))
+                            val wrapped = Commandline.toString(commands)
+                            commands.clear()
+                            commands.addAll(listOf("su", "-c", wrapped))
                         }
 
                         processes.start(commands)

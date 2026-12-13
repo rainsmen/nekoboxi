@@ -110,9 +110,14 @@ func (a assetInstaller) install(name string, official bool) error {
 			newer = e != nil || av > lv
 		}
 		if readErr == nil && !newer {
-			if name == yacdDstFolder || ValidateAsset(destination, name) == nil {
+			if name == yacdDstFolder {
 				return nil
 			}
+			if a.isVerifiedAsset(destination, name, local) || ValidateAsset(destination, name) == nil {
+				a.markVerifiedAsset(destination, name, local)
+				return nil
+			}
+			a.clearVerifiedAsset(name)
 			// Repair a damaged official database even if a previous build marked it current.
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -143,7 +148,73 @@ func (a assetInstaller) install(name string, official bool) error {
 	}, nil); err != nil {
 		return fmt.Errorf("%s installed, but version metadata could not be saved: %w", name, err)
 	}
+	if name != yacdDstFolder {
+		a.markVerifiedAsset(destination, name, version)
+	}
 	return nil
+}
+
+func (a assetInstaller) verifiedMarkerPath(name string) string {
+	if a.internalDir == "" || name == yacdDstFolder {
+		return ""
+	}
+	return filepath.Join(a.internalDir, "."+name+".verified")
+}
+
+func fileSHA256AndSize(path string) (string, int64, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", 0, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return "", 0, err
+	}
+	h := sha256.New()
+	if err = copyAsset(h, f); err != nil {
+		return "", 0, err
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), info.Size(), nil
+}
+
+func (a assetInstaller) isVerifiedAsset(destination, name, version string) bool {
+	marker := a.verifiedMarkerPath(name)
+	if marker == "" {
+		return false
+	}
+	raw, err := os.ReadFile(marker)
+	if err != nil {
+		return false
+	}
+	sum, size, err := fileSHA256AndSize(destination)
+	if err != nil {
+		return false
+	}
+	expected := fmt.Sprintf("%s\n%d\n%s", version, size, sum)
+	return strings.TrimSpace(string(raw)) == expected
+}
+
+func (a assetInstaller) markVerifiedAsset(destination, name, version string) {
+	marker := a.verifiedMarkerPath(name)
+	if marker == "" {
+		return
+	}
+	sum, size, err := fileSHA256AndSize(destination)
+	if err != nil {
+		return
+	}
+	content := fmt.Sprintf("%s\n%d\n%s", version, size, sum)
+	_ = replaceAssetFile(marker, func(output io.Writer) error {
+		_, err := io.WriteString(output, content)
+		return err
+	}, nil)
+}
+
+func (a assetInstaller) clearVerifiedAsset(name string) {
+	if marker := a.verifiedMarkerPath(name); marker != "" {
+		_ = os.Remove(marker)
+	}
 }
 
 // Shared journal format with Android AssetImporter: SHA-256, newline, intended version.

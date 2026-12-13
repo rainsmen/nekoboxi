@@ -67,7 +67,7 @@ object RawUpdater : GroupUpdater() {
     private fun download(subscription: SubscriptionBean): Download {
         if (subscription.link.startsWith("content://")) {
             val text = app.contentResolver.openInputStream(subscription.link.toUri())
-                ?.bufferedReader()?.use { it.readText() }
+                ?.use { it.readTextBounded(32L * 1024 * 1024) }
                 ?: error(app.getString(R.string.no_proxies_found_in_subscription))
             return Download(text)
         }

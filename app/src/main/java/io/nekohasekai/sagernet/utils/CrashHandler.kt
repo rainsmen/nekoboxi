@@ -6,8 +6,10 @@ import android.os.Build
 import android.util.Log
 import com.jakewharton.processphoenix.ProcessPhoenix
 import io.nekohasekai.sagernet.BuildConfig
+import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.preference.PublicDatabase
+import io.nekohasekai.sagernet.ktx.LogRedactor
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ui.BlankActivity
@@ -24,14 +26,15 @@ object CrashHandler : Thread.UncaughtExceptionHandler {
     override fun uncaughtException(thread: Thread, throwable: Throwable) {
         // note: libc / go panic is in android log
 
+        val redactedStack = LogRedactor.redact(throwable.stackTraceToString())
         try {
-            Log.e(thread.toString(), throwable.stackTraceToString())
+            Log.e(thread.toString(), redactedStack)
         } catch (e: Exception) {
         }
 
         try {
             Logs.e(thread.toString())
-            Logs.e(throwable.stackTraceToString())
+            Logs.e(redactedStack)
         } catch (e: Exception) {
         }
 
@@ -97,11 +100,24 @@ object CrashHandler : Thread.UncaughtExceptionHandler {
         }\n\n"
 
 
+        val omittedKeys = setOf(
+            Key.GLOBAL_CUSTOM_CONFIG,
+            Key.CLASH_API_SECRET,
+            "yacdURL",
+            Key.CERTIFICATES,
+            Key.INDIVIDUAL,
+            Key.REMOTE_DNS,
+            Key.DIRECT_DNS,
+        )
         try {
             report += "Settings: \n"
             for (pair in PublicDatabase.kvPairDao.all()) {
                 report += "\n"
-                report += pair.key + ": " + pair.toString()
+                report += if (pair.key in omittedKeys) {
+                    "${pair.key}: [redacted]"
+                } else {
+                    pair.key + ": " + LogRedactor.redact(pair.toString())
+                }
             }
         } catch (e: Exception) {
             report += "Export settings failed: " + formatThrowable(e)
