@@ -1,26 +1,50 @@
 package io.nekohasekai.sagernet.database.preference
 
 import androidx.preference.PreferenceDataStore
+import java.util.concurrent.ConcurrentHashMap
 
 @Suppress("MemberVisibilityCanBePrivate", "unused")
 open class RoomPreferenceDataStore(private val kvPairDao: KeyValuePair.Dao) :
     PreferenceDataStore() {
 
+    private val cache = ConcurrentHashMap<String, Any>()
+    private val NULL_SENTINEL = Any()
+
+    fun invalidateCache() {
+        cache.clear()
+    }
+
+    private fun readPair(key: String): KeyValuePair? {
+        val cached = cache[key]
+        if (cached != null) {
+            return if (cached === NULL_SENTINEL) null else cached as KeyValuePair
+        }
+        val pair = kvPairDao[key]
+        cache[key] = pair ?: NULL_SENTINEL
+        return pair
+    }
+
     /** Room commits the complete list before observers can read the new mode and selection. */
     fun putAll(values: List<KeyValuePair>) {
         kvPairDao.putAll(values)
+        for (pair in values) {
+            cache[pair.key] = pair
+        }
         values.forEach { fireChangeListener(it.key) }
     }
 
     fun getAll(keys: List<String>) = kvPairDao.getAll(keys)
 
-    fun getBoolean(key: String) = kvPairDao[key]?.boolean
-    fun getFloat(key: String) = kvPairDao[key]?.float
-    fun getInt(key: String) = kvPairDao[key]?.long?.toInt()
-    fun getLong(key: String) = kvPairDao[key]?.long
-    fun getString(key: String) = kvPairDao[key]?.string
-    fun getStringSet(key: String) = kvPairDao[key]?.stringSet
-    fun reset() = kvPairDao.reset()
+    fun getBoolean(key: String) = readPair(key)?.boolean
+    fun getFloat(key: String) = readPair(key)?.float
+    fun getInt(key: String) = readPair(key)?.long?.toInt()
+    fun getLong(key: String) = readPair(key)?.long
+    fun getString(key: String) = readPair(key)?.string
+    fun getStringSet(key: String) = readPair(key)?.stringSet
+    fun reset() {
+        cache.clear()
+        kvPairDao.reset()
+    }
 
     override fun getBoolean(key: String, defValue: Boolean) = getBoolean(key) ?: defValue
     override fun getFloat(key: String, defValue: Float) = getFloat(key) ?: defValue
@@ -41,38 +65,51 @@ open class RoomPreferenceDataStore(private val kvPairDao: KeyValuePair.Dao) :
 
     fun putLong(key: String, value: Long?) = if (value == null) remove(key) else putLong(key, value)
     override fun putBoolean(key: String, value: Boolean) {
-        kvPairDao.put(KeyValuePair(key).put(value))
+        val pair = KeyValuePair(key).put(value)
+        kvPairDao.put(pair)
+        cache[key] = pair
         fireChangeListener(key)
     }
 
     override fun putFloat(key: String, value: Float) {
-        kvPairDao.put(KeyValuePair(key).put(value))
+        val pair = KeyValuePair(key).put(value)
+        kvPairDao.put(pair)
+        cache[key] = pair
         fireChangeListener(key)
     }
 
     override fun putInt(key: String, value: Int) {
-        kvPairDao.put(KeyValuePair(key).put(value.toLong()))
+        val pair = KeyValuePair(key).put(value.toLong())
+        kvPairDao.put(pair)
+        cache[key] = pair
         fireChangeListener(key)
     }
 
     override fun putLong(key: String, value: Long) {
-        kvPairDao.put(KeyValuePair(key).put(value))
+        val pair = KeyValuePair(key).put(value)
+        kvPairDao.put(pair)
+        cache[key] = pair
         fireChangeListener(key)
     }
 
     override fun putString(key: String, value: String?) = if (value == null) remove(key) else {
-        kvPairDao.put(KeyValuePair(key).put(value))
+        val pair = KeyValuePair(key).put(value)
+        kvPairDao.put(pair)
+        cache[key] = pair
         fireChangeListener(key)
     }
 
     override fun putStringSet(key: String, values: MutableSet<String>?) =
         if (values == null) remove(key) else {
-            kvPairDao.put(KeyValuePair(key).put(values))
+            val pair = KeyValuePair(key).put(values)
+            kvPairDao.put(pair)
+            cache[key] = pair
             fireChangeListener(key)
         }
 
     fun remove(key: String) {
         kvPairDao.delete(key)
+        cache[key] = NULL_SENTINEL
         fireChangeListener(key)
     }
 

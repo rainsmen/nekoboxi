@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.SagerNet
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @Database(entities = [KeyValuePair::class], version = 1)
@@ -17,7 +18,7 @@ abstract class PublicDatabase : RoomDatabase() {
                 .setJournalMode(JournalMode.TRUNCATE)
                 .allowMainThreadQueries()
                 .enableMultiInstanceInvalidation()
-                .setQueryExecutor { appScope.launch { it.run() } }
+                .setQueryExecutor { appScope.launch(Dispatchers.IO) { it.run() } }
                 .build()
         }
 

@@ -37,6 +37,7 @@ object AttachedSettingsTransaction {
         } finally {
             // Closing the private connection removes attachments even after rollback or cleanup failure.
             runCatching { isolated.close() }.onFailure(Logs::w)
+            DataStore.configurationStore.invalidateCache()
             runCatching { profiles.invalidationTracker.notifyObserversByTableNames("proxy_entities", "proxy_groups", "rules") }.onFailure(Logs::w)
             runCatching { settings.invalidationTracker.notifyObserversByTableNames("KeyValuePair") }.onFailure(Logs::w)
         }

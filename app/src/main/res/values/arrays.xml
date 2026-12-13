@@ -478,6 +478,11 @@
         <item>Mixed</item>
     </string-array>
 
+    <string-array name="naive_core_priority">
+        <item>@string/naive_core_singbox_first</item>
+        <item>@string/naive_core_external_first</item>
+    </string-array>
+
     <string-array name="hysteria_protocol">
         <item>UDP</item>
         <item>FakeTCP (Root Required)</item>

@@ -1,9 +1,12 @@
 package io.nekohasekai.sagernet.fmt.naive
 
+import io.nekohasekai.sagernet.NaiveCorePriority
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.fmt.LOCALHOST
 import io.nekohasekai.sagernet.ktx.*
+import io.nekohasekai.sagernet.plugin.PluginManager
 import moe.matsuri.nb4a.SingBoxOptions
+import moe.matsuri.nb4a.plugin.Plugins
 import moe.matsuri.nb4a.utils.JavaUtil
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONObject
@@ -83,6 +86,19 @@ fun NaiveBean.toUri(proxyOnly: Boolean = false): String {
     return builder.toLink(if (proxyOnly) proto else "naive+$proto", false)
 }
 
+fun shouldUseNativeNaive(
+    priority: Int = DataStore.naiveCorePriority,
+    nativeSupported: () -> Boolean = { runCatching { libcore.Libcore.supportsNativeNaive() }.getOrDefault(false) },
+    externalAvailable: () -> Boolean = {
+        PluginManager.hasInternalPlugin("naive-plugin") || Plugins.getPluginExternal("naive-plugin") != null
+    }
+): Boolean {
+    return when (priority) {
+        NaiveCorePriority.EXTERNAL_FIRST -> if (externalAvailable()) false else nativeSupported()
+        else -> nativeSupported()
+    }
+}
+
 fun buildSingBoxOutboundNaiveBean(bean: NaiveBean): moe.matsuri.nb4a.SingBoxOptions.SingBoxOption {
     val _hack_config_map = mutableMapOf<String, Any>()
     _hack_config_map["type"] = "naive"
@@ -91,8 +107,14 @@ fun buildSingBoxOutboundNaiveBean(bean: NaiveBean): moe.matsuri.nb4a.SingBoxOpti
     if (bean.username.isNotBlank()) _hack_config_map["username"] = bean.username
     if (bean.password.isNotBlank()) _hack_config_map["password"] = bean.password
     if (bean.insecureConcurrency > 0) _hack_config_map["insecure_concurrency"] = bean.insecureConcurrency
+    if (bean.proto.equals("quic", ignoreCase = true)) {
+        _hack_config_map["quic"] = true
+    }
+    if (bean.sUoT == true) {
+        _hack_config_map["udp_over_tcp"] = mapOf("enabled" to true)
+    }
 
-    val headers = parseNaiveHeaders(bean.extraHeaders)
+    val headers = readNaiveHeaders(bean.extraHeaders, allowLegacyLines = true).fields
     if (headers.isNotEmpty()) _hack_config_map["extra_headers"] =
         headers.groupBy({ it.first }, { it.second })
 
@@ -104,9 +126,6 @@ fun buildSingBoxOutboundNaiveBean(bean: NaiveBean): moe.matsuri.nb4a.SingBoxOpti
         }
     }
     _hack_config_map["tls"] = tlsOptions
-
-    // Naive over HTTP/3 or TCP is determined by the protocol. But Native Naive uses Cronet which handles it natively.
-    // If the proto contains quic we can enable it or just let cronet decide.
 
     return moe.matsuri.nb4a.SingBoxOptions.CustomSingBoxOption(JavaUtil.gson.toJson(_hack_config_map))
 }

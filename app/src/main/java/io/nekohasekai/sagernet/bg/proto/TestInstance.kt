@@ -28,9 +28,11 @@ class TestInstance(profile: ProxyEntity, val link: String, private val timeout: 
         }
         try {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { init() }
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { launch() }
-            if (processes.processCount > 0) delay(500)
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Libcore.urlTest(box, link, timeout) }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                launch()
+                if (processes.processCount > 0) delay(500)
+                Libcore.urlTest(box, link, timeout)
+            }
         } catch (error: kotlinx.coroutines.CancellationException) { throw error }
         catch (error: Exception) {
             if (!isolatedTailscale) throw error

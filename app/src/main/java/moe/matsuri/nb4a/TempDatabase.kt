@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.preference.KeyValuePair
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @Database(entities = [KeyValuePair::class], version = 1)
@@ -17,7 +18,7 @@ abstract class TempDatabase : RoomDatabase() {
             Room.inMemoryDatabaseBuilder(SagerNet.application, TempDatabase::class.java)
                 .allowMainThreadQueries()
                 .fallbackToDestructiveMigration()
-                .setQueryExecutor { appScope.launch { it.run() } }
+                .setQueryExecutor { appScope.launch(Dispatchers.IO) { it.run() } }
                 .build()
         }
 

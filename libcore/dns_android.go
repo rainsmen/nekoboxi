@@ -29,6 +29,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"sync"
 	"time"
 	"unsafe"
 
@@ -79,6 +80,13 @@ func init() {
 		return int(rcode), int(n)
 	}
 
+	var dnsResponsePool = sync.Pool{
+		New: func() any {
+			b := make([]byte, 8192)
+			return &b
+		},
+	}
+
 	// set rawQueryFunc
 	rawQueryFunc = func(ctx context.Context, networkHandle int64, request []byte) ([]byte, error) {
 		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -99,15 +107,20 @@ func init() {
 			return nil, err
 		}
 
-		// read response into buffer
-		response := make([]byte, 8192)
+		// read response into pooled buffer and copy exact bytes out
+		bufPtr := dnsResponsePool.Get().(*[]byte)
+		response := *bufPtr
 		_, n := callAndroidResNResult(fd, response)
 		if n < 0 {
+			dnsResponsePool.Put(bufPtr)
 			return nil, unix.Errno(-n)
 		}
 		if n == 0 {
+			dnsResponsePool.Put(bufPtr)
 			return nil, os.ErrInvalid
 		}
-		return response[:n], nil
+		out := append([]byte(nil), response[:n]...)
+		dnsResponsePool.Put(bufPtr)
+		return out, nil
 	}
 }

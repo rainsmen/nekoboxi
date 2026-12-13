@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strings"
+	"sync/atomic"
 	_ "unsafe"
 
 	"log"
@@ -31,8 +32,16 @@ func NekoLogClear() {
 	}
 }
 
+var forceGcRunning atomic.Bool
+
 func ForceGc() {
-	go debug.FreeOSMemory()
+	if !forceGcRunning.CompareAndSwap(false, true) {
+		return
+	}
+	go func() {
+		defer forceGcRunning.Store(false)
+		debug.FreeOSMemory()
+	}()
 }
 
 func InitCore(process, cachePath, internalAssets, externalAssets string,
@@ -41,6 +50,9 @@ func InitCore(process, cachePath, internalAssets, externalAssets string,
 ) {
 	defer device.DeferPanicToError("InitCore", func(err error) { log.Println(err) })
 	isBgProcess = strings.HasSuffix(process, ":bg")
+	if isBgProcess {
+		debug.SetMemoryLimit(192 << 20)
+	}
 
 	neko_common.RunMode = neko_common.RunMode_NekoBoxForAndroid
 	intfNB4A = if1

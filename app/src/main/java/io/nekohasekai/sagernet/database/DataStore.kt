@@ -6,6 +6,7 @@ import io.nekohasekai.sagernet.CONNECTION_TEST_URL
 import io.nekohasekai.sagernet.GroupType
 import io.nekohasekai.sagernet.IPv6Mode
 import io.nekohasekai.sagernet.Key
+import io.nekohasekai.sagernet.NaiveCorePriority
 import io.nekohasekai.sagernet.TunImplementation
 import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.bg.VpnService
@@ -27,7 +28,17 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     @Volatile
     var serviceState = BaseService.State.Idle
 
-    val configurationStore = RoomPreferenceDataStore(PublicDatabase.kvPairDao)
+    val configurationStore by lazy {
+        RoomPreferenceDataStore(PublicDatabase.kvPairDao).also { store ->
+            PublicDatabase.instance.invalidationTracker.addObserver(
+                object : androidx.room.InvalidationTracker.Observer(arrayOf("KeyValuePair")) {
+                    override fun onInvalidated(tables: Set<String>) {
+                        store.invalidateCache()
+                    }
+                }
+            )
+        }
+    }
     val profileCacheStore = RoomPreferenceDataStore(TempDatabase.profileCacheDao)
 
     // last used, but may not be running
@@ -178,6 +189,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var alwaysShowAddress by configurationStore.boolean(Key.ALWAYS_SHOW_ADDRESS)
 
     var tunImplementation by configurationStore.stringToInt(Key.TUN_IMPLEMENTATION) { TunImplementation.GVISOR }
+    var naiveCorePriority by configurationStore.stringToInt(Key.NAIVE_CORE_PRIORITY) { NaiveCorePriority.SING_BOX_FIRST }
     var profileTrafficStatistics by configurationStore.boolean(Key.PROFILE_TRAFFIC_STATISTICS) { true }
 
     var yacdURL by configurationStore.string("yacdURL") { "http://127.0.0.1:9090/ui" }

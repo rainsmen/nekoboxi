@@ -1,8 +1,36 @@
 -repackageclasses ''
 -allowaccessmodification
 
--keep class io.nekohasekai.sagernet.** { *;}
--keep class moe.matsuri.nb4a.** { *;}
+# Go gomobile / JNI bindings & callbacks
+-keep class libcore.** { *; }
+-keep class moe.matsuri.nb4a.NativeInterface { *; }
+-keep class moe.matsuri.nb4a.net.LocalResolverImpl { *; }
+
+# Gson / reflection-based sing-box option & proxy bean serialization
+-keep class moe.matsuri.nb4a.SingBoxOptions { *; }
+-keep class moe.matsuri.nb4a.SingBoxOptions$** { *; }
+-keep class moe.matsuri.nb4a.proxy.** { *; }
+-keep class io.nekohasekai.sagernet.fmt.AbstractBean { *; }
+-keep class * extends io.nekohasekai.sagernet.fmt.AbstractBean { *; }
+-keep class * extends io.nekohasekai.sagernet.fmt.Serializable { *; }
+-keep class * extends io.nekohasekai.sagernet.fmt.Serializable$CREATOR { *; }
+-keepclassmembers class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+    @androidx.annotation.Keep <methods>;
+    @androidx.annotation.Keep <fields>;
+}
+-keepclassmembers class * implements android.os.Parcelable {
+    public static final ** CREATOR;
+}
+
+# Room databases / entities / DAOs & AIDL IPC
+-keep class io.nekohasekai.sagernet.database.** { *; }
+-keep class moe.matsuri.nb4a.TempDatabase* { *; }
+-keep class io.nekohasekai.sagernet.aidl.** { *; }
+
+# Custom views / preferences instantiated from XML
+-keep class moe.matsuri.nb4a.ui.** { *; }
+-keep class io.nekohasekai.sagernet.widget.** { *; }
 
 # Clean Kotlin
 -assumenosideeffects class kotlin.jvm.internal.Intrinsics {

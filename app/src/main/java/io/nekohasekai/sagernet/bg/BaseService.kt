@@ -488,7 +488,7 @@ class BaseService {
             }
 
             data.changeState(State.Connecting)
-            data.connectingJob = appScope.launch(Dispatchers.Main, start = CoroutineStart.LAZY) {
+            data.connectingJob = appScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
                 try {
                     data.notification?.postNotificationTitle(ServiceNotification.genTitle(profile))
 
@@ -510,7 +510,9 @@ class BaseService {
                 } catch (_: UnknownHostException) {
                     stopRunner(false, getString(R.string.invalid_server))
                 } catch (e: PluginManager.PluginNotFoundException) {
-                    Toast.makeText(this@Interface, e.readableMessage, Toast.LENGTH_SHORT).show()
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(this@Interface, e.readableMessage, Toast.LENGTH_SHORT).show()
+                    }
                     Logs.w(e)
                     data.binder.missingPlugin(e.plugin)
                     stopRunner(false, null)

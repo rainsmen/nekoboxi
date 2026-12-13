@@ -1,9 +1,12 @@
 package io.nekohasekai.sagernet.fmt
 
+import io.nekohasekai.sagernet.NaiveCorePriority
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.fmt.naive.NaiveBean
 import io.nekohasekai.sagernet.fmt.naive.buildNaiveConfig
+import io.nekohasekai.sagernet.fmt.naive.buildSingBoxOutboundNaiveBean
+import io.nekohasekai.sagernet.fmt.naive.shouldUseNativeNaive
 import io.nekohasekai.sagernet.fmt.naive.toUri
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -92,5 +95,47 @@ class NaiveMappingTest {
             assertEquals("127.0.0.1", bean.finalAddress)
             assertEquals(45678, bean.finalPort)
         }
+    }
+
+    @Test fun naiveCorePriorityRespectsChoiceAndFallbacks() {
+        assertTrue(shouldUseNativeNaive(NaiveCorePriority.SING_BOX_FIRST, { true }, { true }))
+        assertTrue(shouldUseNativeNaive(NaiveCorePriority.SING_BOX_FIRST, { true }, { false }))
+        assertFalse(shouldUseNativeNaive(NaiveCorePriority.SING_BOX_FIRST, { false }, { true }))
+        assertFalse(shouldUseNativeNaive(NaiveCorePriority.SING_BOX_FIRST, { false }, { false }))
+
+        assertFalse(shouldUseNativeNaive(NaiveCorePriority.EXTERNAL_FIRST, { true }, { true }))
+        assertFalse(shouldUseNativeNaive(NaiveCorePriority.EXTERNAL_FIRST, { false }, { true }))
+        assertTrue(shouldUseNativeNaive(NaiveCorePriority.EXTERNAL_FIRST, { true }, { false }))
+        assertFalse(shouldUseNativeNaive(NaiveCorePriority.EXTERNAL_FIRST, { false }, { false }))
+    }
+
+    @Test fun buildSingBoxOutboundNaiveBeanIncludesQuicUotAndHeaders() {
+        val bean = NaiveBean().apply {
+            initializeDefaultValues()
+            proto = "quic"
+            serverAddress = "edge.example"
+            serverPort = 8443
+            username = "u"
+            password = "p"
+            sni = "sni.example"
+            certificates = "-----BEGIN CERTIFICATE-----\nAAA\n-----END CERTIFICATE-----"
+            extraHeaders = "legacy-line\nX-One: v1\nX-One: v2"
+            insecureConcurrency = 2
+            sUoT = true
+        }
+        val map = buildSingBoxOutboundNaiveBean(bean).asMap()
+        assertEquals("naive", map["type"])
+        assertEquals("edge.example", map["server"])
+        assertEquals(8443L, map["server_port"])
+        assertEquals(true, map["quic"])
+        assertEquals(2L, map["insecure_concurrency"])
+        val uot = map["udp_over_tcp"] as Map<*, *>
+        assertEquals(true, uot["enabled"])
+        val headers = map["extra_headers"] as Map<*, *>
+        assertEquals(listOf("v1", "v2"), headers["X-One"])
+        val tls = map["tls"] as Map<*, *>
+        assertEquals(true, tls["enabled"])
+        assertEquals("sni.example", tls["server_name"])
+        assertTrue((tls["certificate"] as List<*>).isNotEmpty())
     }
 }

@@ -411,6 +411,9 @@
     <string name="destination_override_summary">使用探测的域来覆盖目标地址, 而不是仅用于路由</string>
     <string name="destination_override">覆盖目标地址</string>
     <string name="tun_implementation">TUN 实现</string>
+    <string name="naive_core_priority">Naïve 核心优先级</string>
+    <string name="naive_core_singbox_first">sing-box 原生优先（不可用时回退插件）</string>
+    <string name="naive_core_external_first">Naive 插件优先（不可用时回退原生）</string>
     <string name="generating">正在生成…</string>
     <string name="warp_generate">生成配置</string>
     <string name="warp_license">CloudFlare Warp 是一个免费的 WireGuard VPN 提供源. 使用它, 代表您同意其服务条款。</string>

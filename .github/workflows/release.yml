@@ -76,8 +76,7 @@ jobs:
       - name: Install Golang
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          # Go 1.26+ breaks go-json-experiment used by sing 1.14 (json.SkipFunc).
-          go-version: 1.25.14
+          go-version: 1.26.5
           cache: false
       - name: Validate Workflows
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/preview.yml .github/workflows/release.yml
@@ -90,7 +89,7 @@ jobs:
         working-directory: libcore
         env:
           GOMAXPROCS: 3
-        run: go test -race -ldflags=-checklinkname=0 -tags with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_tailscale .
+        run: go test -race -ldflags=-checklinkname=0 -tags with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_tailscale,with_naive_outbound,with_purego,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird ./...
       - name: Upload LibCore
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -109,7 +108,7 @@ jobs:
       - name: Install Golang
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: 1.25.14
+          go-version: 1.26.5
           cache: false
       - name: Download LibCore
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -150,13 +149,13 @@ jobs:
         env:
           GOMAXPROCS: 3
           THBOX_CONFIG_FIXTURES: ${{ github.workspace }}/app/build/generated/config-fixtures/testOssDebugUnitTest
-        run: go test -race -count=1 -ldflags=-checklinkname=0 -tags with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_tailscale -run TestKotlinGeneratedConfigurationStarts .
+        run: go test -race -count=1 -ldflags=-checklinkname=0 -tags with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_tailscale,with_naive_outbound,with_purego,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird -run TestKotlinGeneratedConfigurationStarts .
       - name: Install and read APK rule databases
         working-directory: libcore
         env:
           GOMAXPROCS: 3
           THBOX_APK: ${{ github.workspace }}/app/build/outputs/apk/oss/release/*.apk
-        run: go test -race -count=1 -ldflags=-checklinkname=0 -tags with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_tailscale -run TestBundledAPKDatabasesInstallAndLoad .
+        run: go test -race -count=1 -ldflags=-checklinkname=0 -tags with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_tailscale,with_naive_outbound,with_purego,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird -run TestBundledAPKDatabasesInstallAndLoad .
 
       - name: Rotate Release Signature
         env:
@@ -242,4 +241,6 @@ jobs:
           if git show-ref --verify --quiet "refs/tags/$TAG"; then
             test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$GITHUB_SHA"
           fi
-          gh release create "$TAG" apks/*.apk evidence/build-evidence.txt --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+          release_args=(--target "$GITHUB_SHA" --title "$TAG" --generate-notes)
+          if [[ "$TAG" == *-* ]]; then release_args+=(--prerelease); fi
+          gh release create "$TAG" apks/*.apk evidence/build-evidence.txt "${release_args[@]}"

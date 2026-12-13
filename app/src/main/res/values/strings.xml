@@ -478,6 +478,9 @@
     <string name="warp_generate">Generate Configuration</string>
     <string name="generating">Generating…</string>
     <string name="tun_implementation">TUN Implementation</string>
+    <string name="naive_core_priority">Naïve Core Priority</string>
+    <string name="naive_core_singbox_first">sing-box native first (fallback to plugin)</string>
+    <string name="naive_core_external_first">Naive plugin first (fallback to sing-box)</string>
     <string name="destination_override">Override Destination</string>
     <string name="destination_override_summary">Use the sniffed domain to overwrite the destination
         address, not just for routing</string>

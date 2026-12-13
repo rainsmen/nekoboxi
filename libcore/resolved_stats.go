@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/sagernet/sing-box/adapter"
@@ -15,6 +16,8 @@ import (
 	N "github.com/sagernet/sing/common/network"
 )
 
+const resolvedStatsClosedBit int64 = 1 << 62
+
 // The router resolves groups per connection. Counters keep that owner for the
 // whole connection, including connections surviving a selector change.
 // Stop also establishes an I/O completion barrier before Kotlin drains counters.
@@ -22,8 +25,25 @@ type resolvedStats struct {
 	delegate    adapter.ConnectionTracker
 	mu          sync.Mutex
 	closed      bool
-	pending     sync.WaitGroup
+	state       atomic.Int64
+	doneOnce    sync.Once
+	closeOnce   sync.Once
+	doneCh      chan struct{}
 	connections map[io.Closer]struct{}
+}
+
+func (s *resolvedStats) ensureDoneCh() chan struct{} {
+	s.doneOnce.Do(func() {
+		s.doneCh = make(chan struct{})
+	})
+	return s.doneCh
+}
+
+func (s *resolvedStats) signalDone() {
+	ch := s.ensureDoneCh()
+	s.closeOnce.Do(func() {
+		close(ch)
+	})
 }
 
 func resolvedStatsOutbound(metadata adapter.InboundContext, fallback adapter.Outbound) adapter.Outbound {
@@ -33,13 +53,20 @@ func resolvedStatsOutbound(metadata adapter.InboundContext, fallback adapter.Out
 	return fallback
 }
 func (s *resolvedStats) begin() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.closed {
-		return false
+	for {
+		cur := s.state.Load()
+		if cur&resolvedStatsClosedBit != 0 {
+			return false
+		}
+		if s.state.CompareAndSwap(cur, cur+1) {
+			return true
+		}
 	}
-	s.pending.Add(1)
-	return true
+}
+func (s *resolvedStats) end() {
+	if s.state.Add(-1) == resolvedStatsClosedBit {
+		s.signalDone()
+	}
 }
 func (s *resolvedStats) register(c io.Closer) {
 	s.mu.Lock()
@@ -67,15 +94,33 @@ func (s *resolvedStats) Close() error {
 		connections = append(connections, c)
 	}
 	s.mu.Unlock()
+
+	ch := s.ensureDoneCh()
+	for {
+		cur := s.state.Load()
+		if cur&resolvedStatsClosedBit != 0 {
+			if cur == resolvedStatsClosedBit {
+				s.signalDone()
+			}
+			break
+		}
+		if s.state.CompareAndSwap(cur, cur|resolvedStatsClosedBit) {
+			if cur == 0 {
+				s.signalDone()
+			}
+			break
+		}
+	}
+
 	for _, c := range connections {
 		_ = c.Close()
 	}
-	done := make(chan struct{})
-	go func() { s.pending.Wait(); close(done) }()
+	timer := time.NewTimer(5 * time.Second)
+	defer timer.Stop()
 	select {
-	case <-done:
+	case <-ch:
 		return nil
-	case <-time.After(5 * time.Second):
+	case <-timer.C:
 		return errors.New("traffic accounting: I/O did not finish during shutdown")
 	}
 }
@@ -106,14 +151,14 @@ func (c *statsConn) Read(p []byte) (int, error) {
 	if !c.owner.begin() {
 		return 0, net.ErrClosed
 	}
-	defer c.owner.pending.Done()
+	defer c.owner.end()
 	return c.Conn.Read(p)
 }
 func (c *statsConn) Write(p []byte) (int, error) {
 	if !c.owner.begin() {
 		return 0, net.ErrClosed
 	}
-	defer c.owner.pending.Done()
+	defer c.owner.end()
 	return c.Conn.Write(p)
 }
 func (c *statsConn) Close() error { defer c.owner.remove(c); return c.Conn.Close() }
@@ -127,7 +172,7 @@ func (c *statsPacketConn) ReadPacket(b *buf.Buffer) (M.Socksaddr, error) {
 	if !c.owner.begin() {
 		return M.Socksaddr{}, net.ErrClosed
 	}
-	defer c.owner.pending.Done()
+	defer c.owner.end()
 	return c.PacketConn.ReadPacket(b)
 }
 func (c *statsPacketConn) WritePacket(b *buf.Buffer, destination M.Socksaddr) error {
@@ -135,7 +180,7 @@ func (c *statsPacketConn) WritePacket(b *buf.Buffer, destination M.Socksaddr) er
 		b.Release()
 		return net.ErrClosed
 	}
-	defer c.owner.pending.Done()
+	defer c.owner.end()
 	return c.PacketConn.WritePacket(b, destination)
 }
 func (c *statsPacketConn) Close() error { defer c.owner.remove(c); return c.PacketConn.Close() }
@@ -155,14 +200,14 @@ func (f *statsFlow) CountForward(n int) {
 	if !f.owner.begin() {
 		return
 	}
-	defer f.owner.pending.Done()
+	defer f.owner.end()
 	f.FlowTracker.CountForward(n)
 }
 func (f *statsFlow) CountReverse(n int) {
 	if !f.owner.begin() {
 		return
 	}
-	defer f.owner.pending.Done()
+	defer f.owner.end()
 	f.FlowTracker.CountReverse(n)
 }
 func (f *statsFlow) CloseFlow(reason tun.FlowCloseReason) {

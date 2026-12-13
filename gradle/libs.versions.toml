@@ -22,7 +22,7 @@ androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
 
 material = "com.google.android.material:material:1.12.0"
-gson = "com.google.code.gson:gson:2.9.0" # pinned: SingBoxOptionSerializer getDelegateAdapter hack recurses on 2.11
+gson = "com.google.code.gson:gson:2.11.0"
 zxing-lite = "com.github.jenly1314:zxing-lite:2.1.1"
 editorkit = { module = "com.blacksquircle.ui:editorkit", version.ref = "editorkit" }
 editorkit-language-base = { module = "com.blacksquircle.ui:language-base", version.ref = "editorkit" }

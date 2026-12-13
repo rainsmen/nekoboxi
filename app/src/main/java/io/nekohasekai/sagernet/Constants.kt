@@ -163,6 +163,12 @@ object Key {
     const val APP_TLS_VERSION = "appTLSVersion"
     const val ENABLE_CLASH_API = "enableClashAPI"
     const val CLASH_API_SECRET = "clashApiSecret"
+    const val NAIVE_CORE_PRIORITY = "naiveCorePriority"
+}
+
+object NaiveCorePriority {
+    const val SING_BOX_FIRST = 0
+    const val EXTERNAL_FIRST = 1
 }
 
 object TunImplementation {
