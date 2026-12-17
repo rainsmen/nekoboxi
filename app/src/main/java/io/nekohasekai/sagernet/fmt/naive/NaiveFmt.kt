@@ -99,6 +99,8 @@ fun shouldUseNativeNaive(
     }
 }
 
+internal const val DEFAULT_NATIVE_NAIVE_H2_RECEIVE_WINDOW = "16m"
+
 fun buildSingBoxOutboundNaiveBean(bean: NaiveBean): moe.matsuri.nb4a.SingBoxOptions.SingBoxOption {
     val _hack_config_map = mutableMapOf<String, Any>()
     _hack_config_map["type"] = "naive"
@@ -109,6 +111,9 @@ fun buildSingBoxOutboundNaiveBean(bean: NaiveBean): moe.matsuri.nb4a.SingBoxOpti
     if (bean.insecureConcurrency > 0) _hack_config_map["insecure_concurrency"] = bean.insecureConcurrency
     if (bean.proto.equals("quic", ignoreCase = true)) {
         _hack_config_map["quic"] = true
+    } else {
+        // Bound cronet-go's 128 MiB Android HTTP/2 session receive window without affecting QUIC defaults.
+        _hack_config_map["stream_receive_window"] = DEFAULT_NATIVE_NAIVE_H2_RECEIVE_WINDOW
     }
     if (bean.sUoT == true) {
         _hack_config_map["udp_over_tcp"] = mapOf("enabled" to true)

@@ -43,8 +43,19 @@ object Protocols {
 
     // Test
 
+    private val urlTestErrorPrefix = Regex(
+        """^(?i)(?:get|head|post)\s+(?:"[a-z][a-z0-9+.-]*://[^"]*"|[a-z][a-z0-9+.-]*://(?:[^\s:]+|\[[^\]]+\])(?::\d+)?(?:/[^\s:]*)?):\s*"""
+    )
+
+    fun cleanUrlTestError(msg: String): String {
+        val trimmed = msg.trim()
+        val stripped = urlTestErrorPrefix.replaceFirst(trimmed, "").trim()
+        return stripped.ifEmpty { trimmed }
+    }
+
     fun genFriendlyMsg(msg: String): String {
-        val msgL = msg.lowercase()
+        val clean = cleanUrlTestError(msg)
+        val msgL = clean.lowercase()
         return when {
             msgL.contains("timeout") || msgL.contains("deadline") -> {
                 app.getString(R.string.connection_test_timeout)
@@ -55,7 +66,18 @@ object Protocols {
             }
 
             msgL.contains("closed pipe") -> app.getString(R.string.connection_test_closed)
-            else -> msg
+            msgL.contains("reality verification failed") -> app.getString(R.string.connection_test_reality_failed)
+            msgL.contains("tls:") || msgL.contains("x509:") || msgL.contains("handshake") -> {
+                app.getString(R.string.connection_test_tls_failed)
+            }
+
+            msgL.contains("no such host") -> app.getString(R.string.connection_test_domain_not_found)
+            msgL.contains("context canceled") -> app.getString(R.string.connection_test_canceled)
+            msgL.contains("eof") || msgL.contains("connection reset") -> {
+                app.getString(R.string.connection_test_eof)
+            }
+
+            else -> clean
         }
     }
 

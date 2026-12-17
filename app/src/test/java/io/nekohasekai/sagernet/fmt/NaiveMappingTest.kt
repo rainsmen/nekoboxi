@@ -128,6 +128,7 @@ class NaiveMappingTest {
         assertEquals("edge.example", map["server"])
         assertEquals(8443L, map["server_port"])
         assertEquals(true, map["quic"])
+        assertFalse(map.containsKey("stream_receive_window"))
         assertEquals(2L, map["insecure_concurrency"])
         val uot = map["udp_over_tcp"] as Map<*, *>
         assertEquals(true, uot["enabled"])
@@ -137,5 +138,18 @@ class NaiveMappingTest {
         assertEquals(true, tls["enabled"])
         assertEquals("sni.example", tls["server_name"])
         assertTrue((tls["certificate"] as String).contains("BEGIN CERTIFICATE"))
+    }
+
+    @Test fun buildSingBoxOutboundNaiveBeanLimitsHttp2ReceiveWindow() {
+        val bean = NaiveBean().apply {
+            initializeDefaultValues()
+            proto = "https"
+            serverAddress = "edge.example"
+            serverPort = 443
+        }
+        val map = buildSingBoxOutboundNaiveBean(bean).asMap()
+        assertEquals("naive", map["type"])
+        assertFalse(map.containsKey("quic"))
+        assertEquals("16m", map["stream_receive_window"])
     }
 }

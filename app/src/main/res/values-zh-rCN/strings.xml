@@ -634,6 +634,11 @@
     <string name="scan_retry">重新扫描</string>
     <string name="scan_no_code">图片中未识别到二维码，本次未导入任何节点。</string>
     <string name="connection_test_closed">连接已关闭</string>
+    <string name="connection_test_reality_failed">REALITY 验证失败</string>
+    <string name="connection_test_tls_failed">TLS 握手失败</string>
+    <string name="connection_test_eof">连接中断 (EOF)</string>
+    <string name="connection_test_canceled">测试已取消</string>
+    <string name="test_incomplete">测试未完成</string>
     <string name="test_incomplete_details">测试未完成 · 点按查看原因</string>
     <string name="tailscale_test_isolated">此测试使用独立的 Tailscale 登录状态；测试失败不代表当前运行的连接不可用。</string>
     <string name="reference_chain_too_large">代理链展开超过 %d 项的构建上限，请减少重复引用或嵌套链。</string>

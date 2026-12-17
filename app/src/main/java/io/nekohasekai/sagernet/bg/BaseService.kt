@@ -247,7 +247,7 @@ class BaseService {
                     proxy.box, DataStore.connectionTestURL, 3000
                 )
             } catch (e: Exception) {
-                error(Protocols.genFriendlyMsg(e.readableMessage))
+                error(Protocols.genFriendlyMsg(Protocols.cleanUrlTestError(e.readableMessage)))
             }
         }
 

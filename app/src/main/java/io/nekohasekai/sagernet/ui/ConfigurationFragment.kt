@@ -648,9 +648,9 @@ class ConfigurationFragment @JvmOverloads constructor(
                     }
 
                     3 -> {
-                        val err = profile.error ?: ""
+                        val err = Protocols.cleanUrlTestError(profile.error ?: "")
                         val msg = Protocols.genFriendlyMsg(err)
-                        profileStatusText = if (msg != err) msg else getString(R.string.test_incomplete_details)
+                        profileStatusText = if (msg != err) msg else getString(R.string.test_incomplete)
                         profileStatusColor = context.getColour(R.color.material_red_500)
                     }
                 }
@@ -849,7 +849,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                             profile.error = e.readableMessage
                         } catch (e: Exception) {
                             profile.status = 3
-                            profile.error = e.readableMessage
+                            profile.error = Protocols.cleanUrlTestError(e.readableMessage)
                         }
 
                         test.update(profile)
@@ -1602,14 +1602,16 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
 
                 if (proxyEntity.status == 3) {
-                    val err = proxyEntity.error ?: "<?>"
+                    val err = Protocols.cleanUrlTestError(proxyEntity.error ?: "<?>")
                     val msg = Protocols.genFriendlyMsg(err)
                     profileStatus.text = if (msg != err) msg else getString(R.string.test_incomplete_details)
                     profileStatus.setOnClickListener {
-                        alert(err).tryToShow()
+                        alert(err, copyable = true).tryToShow()
                     }
+                    profileStatus.isClickable = true
                 } else {
                     profileStatus.setOnClickListener(null)
+                    profileStatus.isClickable = false
                 }
 
                 editButton.setOnClickListener {

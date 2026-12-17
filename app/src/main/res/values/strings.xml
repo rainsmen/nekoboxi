@@ -714,6 +714,11 @@
     <string name="scan_retry">Scan again</string>
     <string name="scan_no_code">No QR code was found in the image. No nodes were imported.</string>
     <string name="connection_test_closed">Connection closed</string>
+    <string name="connection_test_reality_failed">REALITY verification failed</string>
+    <string name="connection_test_tls_failed">TLS handshake failed</string>
+    <string name="connection_test_eof">Connection interrupted (EOF)</string>
+    <string name="connection_test_canceled">Test canceled</string>
+    <string name="test_incomplete">Test incomplete</string>
     <string name="test_incomplete_details">Test incomplete · tap for details</string>
     <string name="tailscale_test_isolated">This test uses a separate Tailscale login state. A test failure does not establish that the running connection is unavailable.</string>
     <string name="reference_chain_too_large">Proxy chains exceed the build limit of %d expanded entries. Reduce repeated or nested chains.</string>
