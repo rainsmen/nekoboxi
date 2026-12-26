@@ -4,7 +4,7 @@
 
 ## 目录索引
 
-当前版本 **1.7.0**（sing-box 1.14.4）。历史升级见升级清单；1.7.0 修复与验收范围见 2026-11 改进记录，发布概览见 [1.7.0 发布说明](releases/1.7.0.md)。
+当前分支基线 **`1.7.1-beta.3`**（sing-box `1.14.9`，Go `1.26.x`）；最近正式版本为 **`1.7.0`**（sing-box `1.14.4`）。历史升级见升级清单；1.7.0 修复与验收范围见 2026-11 改进记录，发布概览见 [1.7.0 发布说明](releases/1.7.0.md)。
 
 ### 当前文档
 
@@ -27,6 +27,7 @@
 | [代码架构与构建优化评估](./archive/code-architecture-and-build-optimization-assessment.md) | JVM 目标、CI/CD 与依赖治理评估（2026-09） |
 | [sing-box 1.14.0 升级评估](./archive/singbox-latest-upgrade-and-optimization-assessment-2026-09.md) | 1.14.0 新特性与破坏性变更评估（2026-09） |
 | [安装包签名与证书冲突说明](./archive/android-package-signature-install-conflict.md) | 包名共存与固定 keystore 方案（已被密钥轮换取代） |
+| `docs/improvement-assessment-2026-12-13.md`（本地评估记录） | 历史基线：`1.7.0`（`sing-box 1.14.4` / Go `1.25.14`），保留为历史记录；其中 `1.7.1` 核心升级与 Naive 原生出站等项已实施 |
 
 ---
 
@@ -41,8 +42,8 @@ graph TD
     LibCore["LibCore 原生引擎 (Go Mobile JNI 桥接)"]
     SingBoxRouter["sing-box 核心路由器 (DNS / Rule Router)"]
     OutDirect["Direct (直连)"]
-    OutProxy["Core Outbounds / Endpoints (Hysteria2 / Snell / Shadowsocks / VMess / VLESS / TUIC / WireGuard 等)"]
-    OutPlugin["External Native Plugin (libnaive.so 等)"]
+    OutProxy["Core Outbounds / Endpoints (Hysteria2 / Snell / Shadowsocks / VMess / VLESS / TUIC / NaiveProxy / WireGuard 等)"]
+    OutPlugin["External Native Plugin (libnaive.so 回退 / Trojan-Go / Mieru / Hysteria 等)"]
 
     UI <-->|"IPC / Coroutines"| VpnSvc
     UI <-->|"CRUD"| DB

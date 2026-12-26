@@ -56,6 +56,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
 
     // main
 
+    @Volatile
     var runningTest = false
 
     fun currentGroupId(): Long {

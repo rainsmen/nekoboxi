@@ -1,22 +1,31 @@
 package io.nekohasekai.sagernet.fmt
 
+import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.NaiveCorePriority
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.database.ProxyEntity
+import io.nekohasekai.sagernet.database.ProxyGroup
+import io.nekohasekai.sagernet.database.SagerDatabase
+import io.nekohasekai.sagernet.fmt.internal.ChainBean
 import io.nekohasekai.sagernet.fmt.naive.NaiveBean
 import io.nekohasekai.sagernet.fmt.naive.buildNaiveConfig
 import io.nekohasekai.sagernet.fmt.naive.buildSingBoxOutboundNaiveBean
 import io.nekohasekai.sagernet.fmt.naive.shouldUseNativeNaive
 import io.nekohasekai.sagernet.fmt.naive.toUri
+import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.SQLiteMode
+import java.net.ServerSocket
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = SagerNet::class, sdk = [29], shadows = [QuietSagerNet::class, FixtureProcess::class])
+@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class NaiveMappingTest {
     @Test fun headerValidationPreservesDuplicatesAndNeverPrintsInvalidValues() {
         val parsed = io.nekohasekai.sagernet.fmt.naive.parseNaiveHeaders("X-Test: one:two\r\nX-Test: three\n")
@@ -151,5 +160,86 @@ class NaiveMappingTest {
         assertEquals("naive", map["type"])
         assertFalse(map.containsKey("quic"))
         assertEquals("16m", map["stream_receive_window"])
+    }
+
+    private fun prepareExportDatabase() {
+        DataStore.serviceMode = Key.MODE_PROXY
+        DataStore.rulesFirstCreate = true
+        DataStore.enableClashAPI = false
+        DataStore.allowAccess = false
+        DataStore.enableFakeDns = false
+        DataStore.naiveCorePriority = NaiveCorePriority.EXTERNAL_FIRST
+        DataStore.mixedPort = ServerSocket(0).use { it.localPort }
+        val db = SagerDatabase.instance
+        db.clearAllTables()
+        db.groupDao().insert(listOf(ProxyGroup(id = 1, name = "export")))
+    }
+
+    private fun parseExportSections(exported: String): List<JSONObject> =
+        exported.split("\n\n")
+            .map { it.trim() }
+            .filter { it.startsWith("{") }
+            .map { JSONObject(it) }
+
+    @Test fun exportConfigIncludesExternalNaivePluginConfigForSingleChainAndCert() {
+        prepareExportDatabase()
+        val pem = "-----BEGIN CERTIFICATE-----\nMIIBTESTCERT\n-----END CERTIFICATE-----"
+        val naiveEntity = ProxyEntity(id = 10, groupId = 1).apply {
+            putBean(NaiveBean().apply {
+                initializeDefaultValues()
+                name = "naive-ext"
+                serverAddress = "edge.example"
+                serverPort = 443
+                sni = "sni.example"
+                username = "u"
+                password = "p"
+                certificates = pem
+            })
+        }
+        val hopEntity = ProxyEntity(id = 11, groupId = 1).apply {
+            putBean(SOCKSBean().apply {
+                initializeDefaultValues()
+                name = "front-socks"
+                serverAddress = "198.51.100.10"
+                serverPort = 1080
+            })
+        }
+        val chainEntity = ProxyEntity(id = 12, groupId = 1).apply {
+            putBean(ChainBean().apply {
+                initializeDefaultValues()
+                name = "naive-chain"
+                proxies = listOf(11L, 10L)
+            })
+        }
+        SagerDatabase.proxyDao.insert(listOf(naiveEntity, hopEntity, chainEntity))
+        assertTrue(naiveEntity.needExternal())
+
+        val (singleText, singleName) = naiveEntity.exportConfig()
+        assertEquals("profiles.txt", singleName)
+        val singleSections = parseExportSections(singleText)
+        assertEquals(2, singleSections.size)
+        val singleBox = singleSections[0]
+        val singleNaive = singleSections[1]
+        val socksOut = (0 until singleBox.getJSONArray("outbounds").length())
+            .map { singleBox.getJSONArray("outbounds").getJSONObject(it) }
+            .single { it.optString("type") == "socks" }
+        val localPort = socksOut.getInt("server_port")
+        val mappingIn = (0 until singleBox.getJSONArray("inbounds").length())
+            .map { singleBox.getJSONArray("inbounds").getJSONObject(it) }
+            .single { it.optString("type") == "direct" }
+        val mappingPort = mappingIn.getInt("listen_port")
+        assertEquals("socks://127.0.0.1:$localPort", singleNaive.getString("listen"))
+        assertEquals("MAP sni.example 127.0.0.1", singleNaive.getString("host-resolver-rules"))
+        assertTrue(singleNaive.getString("proxy").contains("sni.example:$mappingPort"))
+        assertTrue(singleText.contains("SSL_CERT_FILE"))
+        assertTrue(singleText.contains(pem))
+
+        val (chainText, chainName) = chainEntity.exportConfig()
+        assertEquals("profiles.txt", chainName)
+        val chainSections = parseExportSections(chainText)
+        assertEquals(2, chainSections.size)
+        val chainNaive = chainSections[1]
+        assertTrue(chainNaive.getString("listen").startsWith("socks://127.0.0.1:"))
+        assertEquals("MAP sni.example 127.0.0.1", chainNaive.getString("host-resolver-rules"))
     }
 }

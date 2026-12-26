@@ -649,4 +649,5 @@
     <string name="naive_uot_help">仅在远端服务支持 SagerNet UDP over TCP 时启用；否则此 Naive 节点仅支持 TCP。</string>
     <string name="naive_legacy_headers_ignored">Naive 节点 #%1$d：已按 NaiveProxy 的兼容行为忽略旧额外请求头中缺少冒号的第 %2$s 行。原配置未修改，请在节点编辑页核对“额外请求头”。</string>
     <string name="url_invalid">无效的 URL</string>
+    <string name="stun_partial_failure">部分 STUN 测试完成（部分阶段失败）</string>
 </resources>

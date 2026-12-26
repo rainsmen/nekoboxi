@@ -16,6 +16,7 @@ import io.nekohasekai.sagernet.fmt.v2ray.isTLS
 import io.nekohasekai.sagernet.ktx.*
 import kotlinx.coroutines.*
 import java.net.Inet4Address
+import java.net.Inet6Address
 import java.net.InetAddress
 import java.util.*
 import java.util.concurrent.atomic.AtomicInteger
@@ -39,7 +40,7 @@ abstract class GroupUpdater {
     }
 
     protected suspend fun forceResolve(profiles: List<AbstractBean>, groupId: Long?) {
-        val ipv6First = DataStore.ipv6Mode >= IPv6Mode.PREFER
+        val ipv6Mode = DataStore.ipv6Mode
         val progress = Progress(profiles.size)
         if (groupId != null) {
             GroupUpdater.progress[groupId] = progress
@@ -60,7 +61,7 @@ abstract class GroupUpdater {
                             }
                             ensureActive()
                             check(results.isNotEmpty()) { "empty response" }
-                            rewriteAddress(profile, results, ipv6First)
+                            rewriteAddress(profile, results, ipv6Mode)
                         } catch (error: CancellationException) {
                             throw error
                         } catch (error: Exception) {
@@ -79,7 +80,13 @@ abstract class GroupUpdater {
     protected fun rewriteAddress(
         bean: AbstractBean, addresses: List<InetAddress>, ipv6First: Boolean
     ) {
-        val address = addresses.sortedBy { (it is Inet4Address) xor ipv6First }[0].hostAddress
+        rewriteAddress(bean, addresses, if (ipv6First) IPv6Mode.PREFER else IPv6Mode.ENABLE)
+    }
+
+    protected fun rewriteAddress(
+        bean: AbstractBean, addresses: List<InetAddress>, ipv6Mode: Int
+    ) {
+        val address = selectResolvedAddress(addresses, ipv6Mode)?.hostAddress ?: return
 
         with(bean) {
             when (this) {
@@ -173,6 +180,18 @@ abstract class GroupUpdater {
             GroupManager.postUpdate(proxyGroup.id)
         }
 
+        internal fun selectResolvedAddress(
+            addresses: List<InetAddress>, ipv6Mode: Int
+        ): InetAddress? = when (ipv6Mode) {
+            IPv6Mode.DISABLE -> addresses.firstOrNull { it is Inet4Address }
+            IPv6Mode.PREFER -> addresses.firstOrNull { it is Inet6Address }
+                ?: addresses.firstOrNull { it is Inet4Address }
+                ?: addresses.firstOrNull()
+            IPv6Mode.ONLY -> addresses.firstOrNull { it is Inet6Address }
+            else -> addresses.firstOrNull { it is Inet4Address }
+                ?: addresses.firstOrNull { it is Inet6Address }
+                ?: addresses.firstOrNull()
+        }
 
     }
 

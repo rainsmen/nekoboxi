@@ -14,6 +14,7 @@ import io.nekohasekai.sagernet.fmt.internal.ChainBean
 import io.nekohasekai.sagernet.fmt.mieru.MieruBean
 import io.nekohasekai.sagernet.fmt.mieru.buildMieruConfig
 import io.nekohasekai.sagernet.fmt.naive.NaiveBean
+import io.nekohasekai.sagernet.fmt.naive.buildNaiveConfig
 import io.nekohasekai.sagernet.fmt.naive.shouldUseNativeNaive
 import io.nekohasekai.sagernet.fmt.naive.toUri
 import io.nekohasekai.sagernet.fmt.shadowsocks.*
@@ -31,7 +32,9 @@ import io.nekohasekai.sagernet.fmt.v2ray.*
 import io.nekohasekai.sagernet.fmt.wireguard.WireGuardBean
 import io.nekohasekai.sagernet.fmt.tailscale.TailscaleBean
 import io.nekohasekai.sagernet.ktx.app
+import io.nekohasekai.sagernet.ktx.toStringPretty
 import io.nekohasekai.sagernet.ui.profile.*
+import org.json.JSONObject
 import moe.matsuri.nb4a.SingBoxOptions.MultiplexOptions
 import moe.matsuri.nb4a.proxy.anytls.AnyTLSBean
 import moe.matsuri.nb4a.proxy.anytls.AnyTLSSettingsActivity
@@ -299,6 +302,15 @@ data class ProxyEntity(
                             is MieruBean -> {
                                 append("\n\n")
                                 append(bean.buildMieruConfig(port))
+                            }
+
+                            is NaiveBean -> {
+                                append("\n\n")
+                                append(JSONObject(bean.buildNaiveConfig(port)).toStringPretty())
+                                if (bean.certificates.isNotBlank()) {
+                                    append("\n\n# Naive custom CA certificate (save as PEM and pass via SSL_CERT_FILE)\n")
+                                    append(bean.certificates.trim())
+                                }
                             }
 
                             is HysteriaBean -> {
