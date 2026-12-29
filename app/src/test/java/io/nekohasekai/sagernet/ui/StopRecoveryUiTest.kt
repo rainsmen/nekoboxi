@@ -104,7 +104,11 @@ class StopRecoveryUiTest {
             database.openHelper.writableDatabase.execSQL("DROP TRIGGER ui_traffic_failure")
             requireNotNull(recovery(activity)).view.findViewById<TextView>(com.google.android.material.R.id.snackbar_action).performClick()
             awaitCondition { !ShutdownRecovery.hasPending() && !service.data.maintenanceRequested &&
-                service.data.binder.callbackIdMap.values.none { it == 5 } }
+                runBlocking {
+                    var registered = false
+                    service.data.binder.broadcast(5) { registered = true }
+                    !registered
+                } }
             assertEquals(27L, database.proxyDao().getById(1)!!.tx)
             assertTrue(service.data.binder.pendingStopError.isNullOrEmpty())
             assertFalse(service.data.pendingRestart)

@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -95,6 +96,25 @@ func TestKotlinGeneratedConfigurationStarts(t *testing.T) {
 	intfBox, isBgProcess, boxPlatformLogWriter = platform, true, quietPlatformLog{}
 	defer func() { intfBox, isBgProcess, boxPlatformLogWriter = oldPlatform, oldBG, oldWriter }()
 	t.Chdir(t.TempDir())
+	for _, name := range []string{"global", "node", "full"} {
+		t.Run("strict/"+name, func(t *testing.T) {
+			data, err := os.ReadFile(filepath.Join(root, "strict", name+".json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			section := "route"
+			if name == "node" {
+				section = "dns"
+			}
+			instance, err := NewSingBoxInstance(string(data), &lookupResolver{})
+			if instance != nil {
+				defer instance.Close()
+			}
+			if err == nil || !strings.Contains(err.Error(), section+".rules[0]") || !strings.Contains(err.Error(), "typo_field") {
+				t.Fatalf("expected action field and rule index in diagnostic, got %v", err)
+			}
+		})
+	}
 	for _, path := range files {
 		t.Run(filepath.Base(path), func(t *testing.T) {
 			data, err := os.ReadFile(path)

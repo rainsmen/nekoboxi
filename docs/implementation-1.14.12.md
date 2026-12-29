@@ -23,3 +23,8 @@
 ## 3 · 回调、绑定与进度
 
 第 2 步提交 c06ed8e。删除回调代理映射，使用 RemoteCallbackList 的 Binder 身份和 cookie 筛选前台，注册失败上报。ServiceStopper 两入口共用 awaitService，绑定失败立即终止。解析进度仅统计待查节点，原子递增。新增 100 次代理更新、失败绑定、混合地址和并发计数回归。待统一测试，下一步兼容夹具和打包。
+
+## 4 · 配置和构建验证开始
+
+第 3 步提交 76385f6。p1.log 首次编译期间源码变动，测试引用更新后的接口而主代码尚未重编。统一重跑。新增 global/node/full 三份最终 JSON 负例，验证原始字段保留并由真实启动解析器返回规则位置；Go 正反例覆盖 DNS 与路由。StatsBar 复用布局对象，流量展示显式使用本地区域。下一步核对 targeted.log、native.log、race.log 和 APK。
+定向编译还发现 StopRecoveryUiTest 依赖旧回调表，已改为按维护连接 ID 检查广播接收者。

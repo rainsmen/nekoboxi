@@ -27,6 +27,8 @@ class StatsBar @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null,
     defStyleAttr: Int = com.google.android.material.R.attr.bottomAppBarStyle,
 ) : BottomAppBar(context, attrs, defStyleAttr) {
+    private val bounds = android.graphics.Rect()
+    private val cornerBounds = android.graphics.RectF()
     private lateinit var statusText: TextView
     private lateinit var txText: TextView
     private lateinit var rxText: TextView
@@ -78,10 +80,10 @@ class StatsBar @JvmOverloads constructor(
         val button = (parent as? android.view.ViewGroup)?.findViewById<ServiceButton>(R.id.fab) ?: return
         val shape = background as? com.google.android.material.shape.MaterialShapeDrawable ?: return
         val edge = shape.shapeAppearanceModel.topEdge as? com.google.android.material.bottomappbar.BottomAppBarTopEdgeTreatment ?: return
-        val bounds = android.graphics.Rect()
         button.getMeasuredContentRect(bounds)
         edge.fabDiameter = bounds.height().toFloat()
-        edge.setFabCornerSize(button.shapeAppearanceModel.topLeftCornerSize.getCornerSize(android.graphics.RectF(bounds)))
+        cornerBounds.set(bounds)
+        edge.setFabCornerSize(button.shapeAppearanceModel.topLeftCornerSize.getCornerSize(cornerBounds))
         shape.interpolation = if (button.visibility == View.VISIBLE) 1f else 0f
         shape.invalidateSelf()
     }

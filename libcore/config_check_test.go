@@ -2,6 +2,7 @@ package libcore
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	box "github.com/sagernet/sing-box"
@@ -87,4 +88,25 @@ func TestGeneratedConfigShapes(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 	_ = instance.Close()
+}
+
+func TestRuleActionFields(t *testing.T) {
+	for _, tc := range []struct{ section, fields string }{
+		{"route", `"action":"route-options","udp_connect":true`},
+		{"route", `"action":"reject","no_drop":true`},
+		{"dns", `"action":"route-options","disable_cache":true`},
+		{"dns", `"action":"reject","no_drop":true`},
+	} {
+		for _, extra := range []string{"", `,"typo_field":true`} {
+			config := `{"` + tc.section + `":{"rules":[{"domain":"example.org",` + tc.fields + extra + `}]}}`
+			var options option.Options
+			err := options.UnmarshalJSONContext(context.Background(), []byte(config))
+			if extra == "" && err != nil {
+				t.Errorf("valid %s: %v", config, err)
+			}
+			if extra != "" && (err == nil || !strings.Contains(err.Error(), "typo_field")) {
+				t.Errorf("expected unknown field for %s, got %v", config, err)
+			}
+		}
+	}
 }

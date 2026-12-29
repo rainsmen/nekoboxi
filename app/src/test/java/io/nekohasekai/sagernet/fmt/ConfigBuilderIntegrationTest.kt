@@ -137,6 +137,39 @@ class ConfigBuilderIntegrationTest {
         } finally { DataStore.globalAllowInsecure = false }
     }
 
+    @Test fun mergedAndFullConfigurationsRetainUnknownActionFieldsForCoreDiagnostics() {
+        val output = File(requireNotNull(System.getProperty("thbox.configFixtures")), "strict").apply { mkdirs() }
+        val original = DataStore.globalCustomConfig
+        val node = profile.requireBean()
+        val before = node.customConfigJson
+        try {
+            val route = """{"route":{"rules":[{"domain":"example.org","action":"reject","typo_field":true}]}}"""
+            val dns = """{"dns":{"rules":[{"domain":"example.org","action":"route-options","disable_cache":true,"typo_field":true}]}}"""
+            DataStore.globalCustomConfig = route
+            File(output, "global.json").writeText(buildConfig(profile).config)
+            DataStore.globalCustomConfig = ""
+            node.customConfigJson = dns
+            File(output, "node.json").writeText(buildConfig(profile).config)
+            val full = ProxyEntity(id = 99, groupId = 1).apply {
+                putBean(moe.matsuri.nb4a.proxy.config.ConfigBean().apply {
+                    initializeDefaultValues()
+                    type = 0
+                    config = route
+                })
+            }
+            File(output, "full.json").writeText(buildConfig(full).config)
+            for (name in listOf("global", "node", "full")) {
+                val section = if (name == "node") "dns" else "route"
+                val rule = JSONObject(File(output, "$name.json").readText())
+                    .getJSONObject(section).getJSONArray("rules").getJSONObject(0)
+                assertTrue(rule.getBoolean("typo_field"))
+            }
+        } finally {
+            DataStore.globalCustomConfig = original
+            node.customConfigJson = before
+        }
+    }
+
     @Test fun normalProxyConfigurationPreservesConditionsAndStartsInCore() {
         val output = File(requireNotNull(System.getProperty("thbox.configFixtures")))
         output.mkdirs()
