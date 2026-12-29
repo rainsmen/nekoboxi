@@ -11,3 +11,7 @@
 5. 待办：真机及长期性能验收后才发布正式版。未获得结果前不得假定通过。
 
 回退时按相反顺序 revert 对应提交，更新子模块到父仓库记录版本，重建 AAR 和 APK，保留备份。
+
+## 1 · 核心落地
+
+本地 sing-box 分支 1.14.12-neko 提交 97686b87e，父提交 68c269c0f。保留 11 文件定制和上游 pidfd。Go 1.26.12 已安装，tidy 与先前试验一致。父仓库锁定 gitlink、.gitmodules、version.txt、upstream.lock，CI 缓存命中时也核验。Preview 元数据更新到 beta.4 / 54，未发正式版。构建日志 native.log、race.log。adb 暂无设备。下一步按第 2 节修复。

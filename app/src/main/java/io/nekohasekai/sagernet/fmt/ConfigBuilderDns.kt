@@ -187,9 +187,8 @@ internal fun configureSingBoxDns(
             inet4_range = "198.18.0.0/15"
             inet6_range = "fc00::/18"
         })
-        // fakeip only answers A/AAAA; other query types (HTTPS-RR type 65 used
-        // by Chrome for HTTP3/ECH) must fall through to the real resolver
-        // (dns.final = dns-remote), otherwise the whole response fails.
+        // Keep HTTPS/SVCB on the real resolver for HTTP/3 and ECH hints.
+        // FakeIP returns empty success for them in sing-box 1.14.11+.
         dns.rules.addAll(dnsRouteRules(ipv6Mode, "dns-fake") {
             DNSRule_DefaultOptions().apply {
                 inbound = listOf("tun-in")

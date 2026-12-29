@@ -8,7 +8,7 @@ ThBox is a NekoBox for Android fork based on sing-box. This repository tracks th
 
 ThBox 是基于 NekoBox for Android 和 sing-box 的自用维护分支。当前仓库以本 fork 的 Android 客户端、libcore 构建和云端编译流程为准。
 
-最近正式版本：**1.7.0**（[更新日志](CHANGELOG.md)、[1.7.0 发布说明](docs/releases/1.7.0.md)）；当前分支（`beta/1.7.1`）基线为 **`1.7.1-beta.3`**（`versionCode 53`，见 [nb4a.properties](nb4a.properties)）。
+最近正式版本：**1.7.0**（[更新日志](CHANGELOG.md)、[1.7.0 发布说明](docs/releases/1.7.0.md)）；当前分支（`beta/1.7.1`）基线为 **`1.7.1-beta.4`**（`versionCode 54`，见 [nb4a.properties](nb4a.properties)）。
 
 ## 下载 / Downloads
 
@@ -26,9 +26,9 @@ This fork does not publish a Google Play build. Use artifacts from this reposito
 ## 当前分支差异 / Fork Notes
 
 - 应用显示名称为 `ThBox`，Android `applicationId` 为 `io.github.rainsmen.thbox`，可与原版 NekoBox/NB4A 共存；Gradle 项目名仍为 `NB4A`。
-- Android 原生核心基于 sing-box v1.14.9，使用 `rainsmen/singbox` 的 `1.14.9-neko` 分支，以 git submodule 固定到具体提交，`buildScript/lib/core/get_source.sh` 检出并校验该提交。
+- Android 原生核心基于 sing-box v1.14.12，使用 `rainsmen/singbox` 的 `1.14.12-neko` 分支，以 git submodule 固定到具体提交，`buildScript/lib/core/get_source.sh` 检出并校验该提交。
 - Tailscale 已作为 sing-box endpoint 启用，编入 11 个官方 `ts_omit_*` 裁剪标签，并保留 Android pidfd workaround（`experimental/libbox/pidfd_android.go`），避免部分 Android 10 设备因 `pidfd_open` 被 seccomp 杀进程后反复连接/断开。
-- `libcore/go.mod` 要求 Go `1.26.0`，云端 libcore 构建与测试使用 Go `1.26.5` 和固定子模块 `libcore/gomobile`（注意：当前固定的 `libcore/gomobile` 依赖 `godebug gotypesalias=0`，需使用 Go `1.26.x`，暂不兼容 Go `1.27+`）；Preview/Release workflow 的 cache key 覆盖 workflow、`buildScript` 与 `libcore` 状态，相关脚本变更会触发重新构建 `libcore.aar`。
+- `libcore/go.mod` 要求 Go `1.26.0`，云端 libcore 构建与测试使用 Go `1.26.12` 和固定子模块 `libcore/gomobile`（注意：当前固定的 `libcore/gomobile` 依赖 `godebug gotypesalias=0`，需使用 Go `1.26.x`，暂不兼容 Go `1.27+`）；Preview/Release workflow 的 cache key 覆盖 workflow、`buildScript` 与 `libcore` 状态，相关脚本变更会触发重新构建 `libcore.aar`。
 - NaiveProxy 原生出站已通过 `with_naive_outbound`（`cronet-go`）编入 `libcore`；云端 APK 同时通过 `download_naive.sh` 下载并打包 `arm64-v8a` 的外部 `libnaive.so`（与 `splits.abi` 一致，可用 `NAIVE_ABIS` 覆盖）。应用支持在「原生优先」与「外部插件优先」之间切换，并在其中一方不可用时自动回退。
 - 发布签名密钥不在仓库中，由 GitHub Secrets 提供，并通过 APK v3 密钥轮换从旧证书过渡到新证书，已安装且使用已知正式证书的版本可覆盖升级；早期随机签名版本需备份迁移。详见 [docs/release-signing.md](docs/release-signing.md)。
 
@@ -73,11 +73,11 @@ Subscriptions import outbound nodes and standalone WireGuard/Tailscale endpoints
 - Native core build: `./run lib core`
 - Android package build: `app:assemblePreviewRelease` or `app:assembleOssRelease`
 
-The libcore job uploads `app/libs/libcore.aar`, and the APK job downloads that artifact before Gradle packaging. Preview builds also run on every push to `feat/**` branches. The Tailscale pidfd workaround (`experimental/libbox/pidfd_android.go`) is committed in the `1.14.9-neko` sing-box branch. Release APKs are re-signed with key rotation by `buildScript/sign/rotate_sign.sh`; see [docs/release-signing.md](docs/release-signing.md) for the required secrets.
+The libcore job uploads `app/libs/libcore.aar`, and the APK job downloads that artifact before Gradle packaging. Preview builds also run on every push to `feat/**` branches. The Tailscale pidfd workaround (`experimental/libbox/pidfd_android.go`) is committed in the `1.14.12-neko` sing-box branch. Release APKs are re-signed with key rotation by `buildScript/sign/rotate_sign.sh`; see [docs/release-signing.md](docs/release-signing.md) for the required secrets.
 
 ### 本地构建与验证 / Local Build & Verification
 
-本地构建需要 **JDK 17**、**Android SDK 35**、**NDK `28.2.13676358`** 和 **Go `1.26.x`**（CI 使用 **`1.26.5`**）。原生脚本从 `GOPATH/bin` 调用由本地固定子模块构建的 `gomobile-matsuri` / `gobind-matsuri`：
+本地构建需要 **JDK 17**、**Android SDK 35**、**NDK `28.2.13676358`** 和 **Go `1.26.x`**（CI 使用 **`1.26.12`**）。原生脚本从 `GOPATH/bin` 调用由本地固定子模块构建的 `gomobile-matsuri` / `gobind-matsuri`：
 
 ```bash
 git submodule update --init --checkout sing-box libneko libcore/gomobile

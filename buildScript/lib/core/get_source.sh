@@ -28,3 +28,4 @@ for module in sing-box libneko libcore/gomobile; do
   fi
   echo ">> $module $commit"
 done
+bash buildScript/lib/core/check_version.sh
