@@ -43,3 +43,10 @@
 
 云端 Preview 构建 [52428858665](https://github.com/rainsmen/nekoboxi/actions/runs/52428858665) 已启动，提交 bce7ef5，核心远端确认 97686b87e。恢复可用 gh run view 52428858665 -R rainsmen/nekoboxi。
 5a · 52428858665 核心成功，APK 下载 GeoSite 20261212083538 返回 404。官方 release API 确认旧标签失效，改锁 20261228022534 及官方 SHA-256，空缓存下载校验通过，GeoIP 不变。重新推送并触发 Preview。
+5b · 新构建 https://github.com/rainsmen/nekoboxi/actions/runs/52429869257 对应 1f97451。
+
+## 最终检查点
+
+云端 [Preview #52429869257](https://github.com/rainsmen/nekoboxi/actions/runs/52429869257) 成功。已下载 APKs 并独立核对仓库指定的 Preview 证书、包名、版本、ABI、快捷方式及规则库。签名包位于 app/build/verified-preview/52429869257/，可用 gh run download 52429869257 -R rainsmen/nekoboxi -n APKs 在空目录恢复。APK SHA-256 为 85faf94bec58b41f3e77dc71cc7e364a36c61b9ead3a1169d466981cf964d81f。更新 GeoSite 后本地 264 项 Android 测试、Lint、APK 加载及 Go 竞态回归也再次通过。运行代码和锁文件对应 1f97451，其后只补日志。
+
+下一步仅剩设备与长期性能验收，按第 5 节执行。未发布正式版本。当前 Lint 仍有 77 条本地离线警告。工作区原先的未跟踪资料未提交。
