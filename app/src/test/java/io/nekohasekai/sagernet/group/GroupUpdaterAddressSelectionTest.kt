@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
 import java.net.InetAddress
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = SagerNet::class, sdk = [29], shadows = [QuietSagerNet::class, FixtureProcess::class])
+@Config(application = SagerNet::class, sdk = [29], shadows = [QuietSagerNet::class, FixtureProcess::class, io.nekohasekai.sagernet.bg.QuietNativeLog::class])
 class GroupUpdaterAddressSelectionTest {
 
     private class TestUpdater : GroupUpdater() {

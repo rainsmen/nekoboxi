@@ -56,7 +56,11 @@ class StartupRaceTest {
             assertEquals(BaseService.State.Stopping, data.state)
             release.countDown()
             runBlocking { withTimeout(5000) { task.join() } }
-            main.idle()
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (data.state != BaseService.State.Stopped && System.nanoTime() < deadline) {
+                main.idle()
+                Thread.sleep(5)
+            }
             assertEquals(BaseService.State.Stopped, data.state)
             assertEquals(0, service.connected)
             assertEquals(1, service.cleanups)

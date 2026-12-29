@@ -30,7 +30,7 @@ class FixtureProcess {
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = SagerNet::class, sdk = [29], shadows = [QuietSagerNet::class, FixtureProcess::class])
+@Config(application = SagerNet::class, sdk = [29], shadows = [QuietSagerNet::class, FixtureProcess::class, io.nekohasekai.sagernet.bg.QuietNativeLog::class])
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class ConfigBuilderIntegrationTest {
     private lateinit var profile: ProxyEntity
