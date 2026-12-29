@@ -91,6 +91,13 @@ class BaseService {
         val binder = Binder(this)
         var connectingJob: Job? = null
 
+        // Both stop requests and startup completion are serialized on the main looper.
+        internal suspend fun finishStartup(owner: Job) = withContext(Dispatchers.Main.immediate) {
+            if (connectingJob !== owner || !owner.isActive || state != State.Connecting) return@withContext
+            changeState(State.Connected)
+            service.lateInit()
+        }
+
         fun changeState(s: State, msg: String? = null) {
             if (state == s && msg == null) return
             state = s
@@ -313,6 +320,10 @@ class BaseService {
         )
 
         fun stopRunner(restart: Boolean = false, msg: String? = null) {
+            if (Looper.myLooper() != Looper.getMainLooper()) {
+                runOnMainDispatcher { stopRunner(restart, msg) }
+                return
+            }
             DataStore.baseService = null
             DataStore.vpnService = null
 
@@ -325,7 +336,10 @@ class BaseService {
             data.changeState(State.Stopping)
 
             runOnMainDispatcher {
-                data.connectingJob?.cancelAndJoin() // ensure stop connecting first
+                data.connectingJob?.cancelAndJoin()
+                data.connectingJob = null
+                // A synchronous VPN start may have published its reference during cancellation.
+                DataStore.vpnService = null
                 // we use a coroutineScope here to allow clean-up in parallel
                 var stopError: Throwable? = null
                 coroutineScope {
@@ -487,8 +501,7 @@ class BaseService {
                 data.closeReceiverRegistered = true
             }
 
-            data.changeState(State.Connecting)
-            data.connectingJob = appScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+            val startup = appScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
                 try {
                     data.notification?.postNotificationTitle(ServiceNotification.genTitle(profile))
 
@@ -502,10 +515,9 @@ class BaseService {
                         stopRunner(false, it.readableMessage)
                     }
 
+                    ensureActive()
                     startProcesses()
-                    data.changeState(State.Connected)
-
-                    lateInit()
+                    data.finishStartup(coroutineContext.job)
                 } catch (_: CancellationException) { // if the job was cancelled, it is canceller's responsibility to call stopRunner
                 } catch (_: UnknownHostException) {
                     stopRunner(false, getString(R.string.invalid_server))
@@ -526,11 +538,15 @@ class BaseService {
                     stopRunner(
                         false, "${getString(R.string.service_failed)}: ${exc.readableMessage}"
                     )
-                } finally {
-                    data.connectingJob = null
                 }
             }
-            data.connectingJob?.start()
+            data.connectingJob = startup
+            startup.invokeOnCompletion {
+                runOnMainDispatcher {
+                    if (data.connectingJob === startup) data.connectingJob = null
+                }
+            }
+            startup.start()
             return Service.START_NOT_STICKY
         }
     }

@@ -15,3 +15,7 @@
 ## 1 · 核心落地
 
 本地 sing-box 分支 1.14.12-neko 提交 97686b87e，父提交 68c269c0f。保留 11 文件定制和上游 pidfd。Go 1.26.12 已安装，tidy 与先前试验一致。父仓库锁定 gitlink、.gitmodules、version.txt、upstream.lock，CI 缓存命中时也核验。Preview 元数据更新到 beta.4 / 54，未发正式版。构建日志 native.log、race.log。adb 暂无设备。下一步按第 2 节修复。
+
+## 2 · P1 修复
+
+第 1 步父提交 a76319e。TUIC 强制解析仅在 SNI 为空时保留原域名，覆盖分享链接、Clash、显式名称、禁用 SNI 与地址族过滤。BaseService 将停止与启动完成串行放在主线程，使用 Job 身份和活动状态隔离过期启动，停止后清理 VPN 引用。新增 StartupRaceTest 阻塞启动、重复停止、重启和旧任务回调测试。待验证，下一步处理回调和进度。

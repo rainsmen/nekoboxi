@@ -9,6 +9,8 @@ import io.nekohasekai.sagernet.fmt.FixtureProcess
 import io.nekohasekai.sagernet.fmt.QuietSagerNet
 import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
 import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
+import io.nekohasekai.sagernet.fmt.tuic.*
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,5 +88,28 @@ class GroupUpdaterAddressSelectionTest {
         updater.rewrite(onlyV6WithV4Only, listOf(ipv4), IPv6Mode.ONLY)
         assertEquals("edge.example", onlyV6WithV4Only.serverAddress)
         assertEquals("", onlyV6WithV4Only.sni)
+    }
+
+    @Test fun tuicKeepsCertificateNameAcrossAddressRewrites() = runBlocking {
+        val updater = TestUpdater()
+        val id = "00000000-0000-4000-8000-000000000001"
+        val link = parseTuic("tuic://$id:password@edge.example:443").apply { initializeDefaultValues() }
+        val clash = RawUpdater.parseRaw("""
+            proxies:
+              - {name: example, type: tuic, server: edge.example, port: 443, uuid: "$id", password: password}
+        """.trimIndent())!!.single() as TuicBean
+        for ((bean, address) in listOf(link to ipv4, clash to ipv6)) {
+            updater.rewrite(bean, listOf(address), IPv6Mode.ENABLE)
+            val outbound = buildSingBoxOutboundTuicBean(bean, false)
+            assertEquals(address.hostAddress, outbound.server)
+            assertEquals("edge.example", outbound.tls!!.server_name)
+        }
+        val explicit = parseTuic("tuic://$id:p@edge.example:443?sni=cert.example&disable_sni=1")
+            .apply { initializeDefaultValues() }
+        updater.rewrite(explicit, listOf(ipv4), IPv6Mode.ONLY)
+        assertEquals("edge.example", explicit.serverAddress)
+        updater.rewrite(explicit, listOf(ipv4), IPv6Mode.DISABLE)
+        assertEquals("cert.example", explicit.sni)
+        assertTrue(explicit.disableSNI)
     }
 }
