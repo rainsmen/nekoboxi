@@ -40,3 +40,6 @@
 先推 rainsmen/singbox 的 1.14.12-neko，再推 rainsmen/nekoboxi 的 beta/1.7.1，手动触发 preview.yml。中断后先用 gh run list -R rainsmen/nekoboxi -w preview.yml -b beta/1.7.1 -L 3 确认当前提交是否已有构建，避免重复触发。禁止把本地调试签名 APK 当作云端 Preview 发布。
 
 当前 adb devices 无设备。待 Android 10 和较新 Android 分别验证连接中停止/重启、TUIC 证书、WireGuard 纯 IP 和域名切网、Tailscale 真登录、Yacd、Naive 回退、分流和统计；长时间运行对比内存、文件描述符、耗电和同节点 QUIC BBR 吞吐。记录设备与结果后再决定正式版，不自动触发 release.yml。
+
+云端 Preview 构建 [52428858665](https://github.com/rainsmen/nekoboxi/actions/runs/52428858665) 已启动，提交 bce7ef5，核心远端确认 97686b87e。恢复可用 gh run view 52428858665 -R rainsmen/nekoboxi。
+5a · 52428858665 核心成功，APK 下载 GeoSite 20261212083538 返回 404。官方 release API 确认旧标签失效，改锁 20261228022534 及官方 SHA-256，空缓存下载校验通过，GeoIP 不变。重新推送并触发 Preview。
