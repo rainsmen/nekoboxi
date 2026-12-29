@@ -108,14 +108,8 @@ class BaseService {
 
     class Binder(@Volatile private var data: Data? = null) : ISagerNetService.Stub(), CoroutineScope,
         AutoCloseable {
-        private val callbacks = object : RemoteCallbackList<ISagerNetServiceCallback>() {
-            override fun onCallbackDied(callback: ISagerNetServiceCallback?, cookie: Any?) {
-                if (callback != null) callbackIdMap.remove(callback)
-                super.onCallbackDied(callback, cookie)
-            }
-        }
-
-        val callbackIdMap = java.util.concurrent.ConcurrentHashMap<ISagerNetServiceCallback, Int>()
+        // RemoteCallbackList keys entries by IBinder, even across distinct AIDL proxies.
+        private val callbacks = RemoteCallbackList<ISagerNetServiceCallback>()
 
         override val coroutineContext = Dispatchers.Main.immediate + Job()
 
@@ -123,21 +117,20 @@ class BaseService {
         override fun getProfileName(): String = data?.proxy?.displayProfileName ?: "Idle"
 
         override fun registerCallback(cb: ISagerNetServiceCallback, id: Int) {
-            if (!callbackIdMap.containsKey(cb)) {
-                callbacks.register(cb)
-            }
-            callbackIdMap[cb] = id
+            if (!callbacks.register(cb, id)) throw DeadObjectException()
         }
 
         private val broadcastMutex = Mutex()
 
-        suspend fun broadcast(work: (ISagerNetServiceCallback) -> Unit) {
+        suspend fun broadcast(connectionId: Int? = null, work: (ISagerNetServiceCallback) -> Unit) {
             broadcastMutex.withLock {
                 val count = callbacks.beginBroadcast()
                 try {
                     repeat(count) {
                         try {
-                            work(callbacks.getBroadcastItem(it))
+                            if (connectionId == null || callbacks.getBroadcastCookie(it) == connectionId) {
+                                work(callbacks.getBroadcastItem(it))
+                            }
                         } catch (_: RemoteException) {
                         } catch (_: Exception) {
                         }
@@ -149,7 +142,6 @@ class BaseService {
         }
 
         override fun unregisterCallback(cb: ISagerNetServiceCallback) {
-            callbackIdMap.remove(cb)
             callbacks.unregister(cb)
         }
 
@@ -271,7 +263,6 @@ class BaseService {
         override fun close() {
             maintenanceRequests.keys.toList().forEach(::finishMaintenance)
             restartRequests.clear()
-            callbackIdMap.clear()
             callbacks.kill()
             cancel()
             data = null

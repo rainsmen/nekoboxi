@@ -34,23 +34,24 @@ abstract class GroupUpdater {
         byUser: Boolean
     )
 
-    data class Progress(
-        var max: Int
-    ) {
-        var progress by AtomicInteger()
+    class Progress(val max: Int) {
+        private val completed = AtomicInteger()
+        val progress: Int get() = completed.get()
+        fun advance() { completed.incrementAndGet() }
     }
 
     protected suspend fun forceResolve(profiles: List<AbstractBean>, groupId: Long?) {
         val ipv6Mode = DataStore.ipv6Mode
-        val progress = Progress(profiles.size)
+        val pending = lookupCandidates(profiles)
+        if (pending.isEmpty()) return
+        val progress = Progress(pending.size)
         if (groupId != null) {
             GroupUpdater.progress[groupId] = progress
             GroupManager.postReload(groupId)
         }
         newFixedThreadPoolContext(5, "DNS Lookup").use { lookupPool ->
             coroutineScope {
-                for (profile in profiles) {
-                    if (profile is NaiveBean || profile.serverAddress.isIpAddress()) continue
+                for (profile in pending) {
                     launch(lookupPool) {
                         try {
                             val network = SagerNet.underlyingNetwork
@@ -69,7 +70,7 @@ abstract class GroupUpdater {
                             Logs.d("Lookup ${profile.serverAddress} failed: ${error.readableMessage}", error)
                         }
                         if (groupId != null) {
-                            progress.progress++
+                            progress.advance()
                             GroupManager.postReload(groupId)
                         }
                     }
@@ -116,6 +117,9 @@ abstract class GroupUpdater {
     }
 
     companion object {
+
+        internal fun lookupCandidates(profiles: List<AbstractBean>) =
+            profiles.filterNot { it is NaiveBean || it.serverAddress.isIpAddress() }
 
         val updating = Collections.synchronizedSet<Long>(mutableSetOf())
         val progress = Collections.synchronizedMap<Long, Progress>(mutableMapOf())

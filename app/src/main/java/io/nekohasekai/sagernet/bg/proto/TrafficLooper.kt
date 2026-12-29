@@ -137,11 +137,9 @@ class TrafficLooper(val data: BaseService.Data, private val sc: CoroutineScope,
         while (currentCoroutineContext().isActive) {
             sample()?.let { snapshot ->
                 if (data.state == BaseService.State.Connected) {
-                    data.binder.broadcast { callback ->
-                        if (data.binder.callbackIdMap[callback] == SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_FOREGROUND) {
-                            callback.cbSpeedUpdate(snapshot.speed)
-                            if (DataStore.profileTrafficStatistics) snapshot.traffic.forEach(callback::cbTrafficUpdate)
-                        }
+                    data.binder.broadcast(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_FOREGROUND) { callback ->
+                        callback.cbSpeedUpdate(snapshot.speed)
+                        if (DataStore.profileTrafficStatistics) snapshot.traffic.forEach(callback::cbTrafficUpdate)
                     }
                 }
                 data.notification?.let { if (it.listenPostSpeed) it.postNotificationSpeedUpdate(snapshot.speed) }

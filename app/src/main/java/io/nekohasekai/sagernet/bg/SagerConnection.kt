@@ -122,8 +122,21 @@ class SagerConnection(
         if (session === current) callback?.onServiceConnected(remote)
     }
 
+    override fun onNullBinding(name: ComponentName?) {
+        if (connectionActive && session == null) callback?.onServiceDisconnected()
+    }
+
+    override fun onBindingDied(name: ComponentName?) {
+        val current = session
+        if (current != null) serviceDied(current.service)
+        else if (connectionActive) callback?.onServiceDisconnected()
+    }
+
     override fun onServiceDisconnected(name: ComponentName?) {
-        val old = session ?: return
+        val old = session ?: run {
+            if (connectionActive) callback?.onServiceDisconnected()
+            return
+        }
         // A delayed framework disconnect must not tear down a live replacement binder.
         if (old.binder.isBinderAlive) return
         if (listenForDeath) serviceDied(old.service) else {

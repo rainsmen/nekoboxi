@@ -112,4 +112,16 @@ class GroupUpdaterAddressSelectionTest {
         assertEquals("cert.example", explicit.sni)
         assertTrue(explicit.disableSNI)
     }
+
+    @Test fun onlyPendingLookupsCountAndConcurrentCompletionsAreAtomic() {
+        fun node(address: String) = TrojanBean().apply { initializeDefaultValues(); serverAddress = address }
+        val skipped = List(8) { node("192.0.2.$it") } +
+            io.nekohasekai.sagernet.fmt.naive.NaiveBean().apply { initializeDefaultValues(); serverAddress = "skip.example" }
+        assertTrue(GroupUpdater.lookupCandidates(skipped).isEmpty())
+        val pending = GroupUpdater.lookupCandidates(skipped + listOf(node("a.example"), node("b.example")))
+        assertEquals(listOf("a.example", "b.example"), pending.map { it.serverAddress })
+        val counter = GroupUpdater.Progress(10000)
+        List(5) { kotlin.concurrent.thread { repeat(2000) { counter.advance() } } }.forEach { it.join() }
+        assertEquals(counter.max, counter.progress)
+    }
 }

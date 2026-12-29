@@ -83,4 +83,43 @@ class SagerConnectionTest {
             assertEquals(BaseService.State.Stopped, DataStore.serviceState)
         } finally { connection.disconnect(context) }
     }
+
+    @Test fun multipleProxiesShareOneRegistrationAndLatestCookie() = kotlinx.coroutines.runBlocking {
+        val binder = BaseService.Binder()
+        val remote = Binder()
+        fun proxy() = ISagerNetServiceCallback.Stub.asInterface(remote)
+        val first = proxy()
+        assertNotSame(first, proxy())
+        try {
+            repeat(100) { binder.registerCallback(proxy(), it % 2) }
+            var count = 0
+            binder.broadcast(0) { count++ }
+            assertEquals(0, count)
+            binder.broadcast(1) { count++ }
+            assertEquals(1, count)
+            binder.unregisterCallback(first)
+            binder.broadcast { count++ }
+            assertEquals(1, count)
+        } finally { binder.close() }
+    }
+
+    @Test fun rejectedBindingFailsBothMaintenancePathsImmediately() {
+        val app = RuntimeEnvironment.getApplication()
+        Shadows.shadowOf(app).declareComponentUnbindable(ComponentName(app, androidx.room.MultiInstanceInvalidationService::class.java))
+        DataStore.serviceMode = Key.MODE_PROXY
+        val context = object : android.content.ContextWrapper(app) {
+            override fun bindService(intent: android.content.Intent, connection: android.content.ServiceConnection, flags: Int) = false
+        }
+        for (maintenance in listOf(true, false)) {
+            val failure = assertThrows(IllegalStateException::class.java) {
+                kotlinx.coroutines.runBlocking {
+                    kotlinx.coroutines.withTimeout(2000) {
+                        if (maintenance) ServiceStopper.withStopped(context) { fail("unexpected maintenance") }
+                        else ServiceStopper.clearTraffic(context, 1)
+                    }
+                }
+            }
+            assertEquals("Service binding failed", failure.message)
+        }
+    }
 }

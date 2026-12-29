@@ -10,23 +10,27 @@ import kotlinx.coroutines.withTimeout
 
 /** Wait for final statistics writes, not merely for the close broadcast to be sent. */
 object ServiceStopper {
+    private suspend fun SagerConnection.awaitService(context: Context): ISagerNetService =
+        withContext(Dispatchers.Main.immediate) {
+            val connected = CompletableDeferred<ISagerNetService>()
+            connect(context, object : SagerConnection.Callback {
+                override fun stateChanged(state: BaseService.State, profileName: String?, msg: String?) = Unit
+                override fun onServiceConnected(service: ISagerNetService) { connected.complete(service) }
+                override fun onServiceDisconnected() {
+                    connected.completeExceptionally(IllegalStateException("Service binding failed"))
+                }
+                override fun onBinderDied() = onServiceDisconnected()
+            })
+            withTimeout(20_000) { connected.await() }
+        }
+
     suspend fun <T> withStopped(context: Context, block: suspend (ISagerNetService) -> T): T {
-        val connected = CompletableDeferred<ISagerNetService>()
         val connection = SagerConnection(5, listenForDeath = true)
         val requestId = java.util.UUID.randomUUID().toString()
         val owner = android.os.Binder()
         var lease: ServiceMaintenanceLock.Lease? = null
         try {
-            withContext(Dispatchers.Main.immediate) {
-                connection.connect(context, object : SagerConnection.Callback {
-                    override fun stateChanged(state: BaseService.State, profileName: String?, msg: String?) = Unit
-                    override fun onServiceConnected(service: ISagerNetService) { connected.complete(service) }
-                    override fun onBinderDied() {
-                        connected.completeExceptionally(IllegalStateException("Service disconnected during maintenance"))
-                    }
-                })
-            }
-            val service = withTimeout(20_000) { connected.await() }
+            val service = connection.awaitService(context)
             withContext(Dispatchers.IO) {
                 withTimeout(20_000) {
                     service.stopForMaintenance(requestId, owner)
@@ -57,15 +61,9 @@ object ServiceStopper {
     }
 
     suspend fun clearTraffic(context: Context, groupId: Long): Boolean = withContext(Dispatchers.Main.immediate) {
-        val connected = CompletableDeferred<ISagerNetService>()
         val connection = SagerConnection(5, listenForDeath = true)
         try {
-            connection.connect(context, object : SagerConnection.Callback {
-                override fun stateChanged(state: BaseService.State, profileName: String?, msg: String?) = Unit
-                override fun onServiceConnected(service: ISagerNetService) { connected.complete(service) }
-                override fun onBinderDied() { connected.completeExceptionally(IllegalStateException("Service disconnected")) }
-            })
-            val service = withTimeout(20_000) { connected.await() }
+            val service = connection.awaitService(context)
             withContext(Dispatchers.IO) { service.clearTraffic(groupId) }
         } finally { connection.disconnect(context) }
     }
