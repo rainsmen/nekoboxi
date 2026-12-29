@@ -35,6 +35,9 @@ class SlowStartService : Service(), BaseService.Interface {
 @Config(application = SagerNet::class, sdk = [29], shadows = [QuietSagerNet::class, FixtureProcess::class, QuietNativeLog::class])
 class StartupRaceTest {
     @Test fun stopDuringNativeStartCannotRepublishConnected() {
+        val app = RuntimeEnvironment.getApplication()
+        Shadows.shadowOf(app).declareComponentUnbindable(
+            android.content.ComponentName(app, androidx.room.MultiInstanceInvalidationService::class.java))
         val controller = Robolectric.buildService(SlowStartService::class.java).create()
         val service = controller.get()
         val data = service.data
