@@ -4,10 +4,10 @@
 
 恢复时先读取本文件末尾和 git status -sb、git log -6 --oneline、git -C sing-box status -sb，确认两库状态。每一步独立提交，未验证项以末尾结果为准。日志和临时工具在 .gradle/upgrade11412/。不要覆盖本地旧资料。
 
-1. 进行中：从官方 68c269c0f 移植定制，更新锁定版本、依赖、构建检查。
-2. 待办：TUIC 域名和启停竞态，补回归。
-3. 待办：Binder 回调、绑定失败、解析进度。
-4. 待办：自定义规则兼容测试、构建验证、Preview。
+1. 本地完成：从官方 68c269c0f 移植定制，更新锁定版本、依赖、构建检查。
+2. 本地完成：TUIC 域名和启停竞态，补回归。
+3. 本地完成：Binder 回调、绑定失败、解析进度。
+4. 本地完成：自定义规则兼容测试、构建验证、Preview。
 5. 待办：真机及长期性能验收后才发布正式版。未获得结果前不得假定通过。
 
 回退时按相反顺序 revert 对应提交，更新子模块到父仓库记录版本，重建 AAR 和 APK，保留备份。
@@ -32,3 +32,11 @@
 4a · b74303d 已提交兼容测试。新版 arm64 AAR、JNI、10 项校验测试和 252 对主题配色通过。首次运行 32 项定向测试有 3 项失败，停止测试需要等主队列完成调度，恢复测试遇到 JVM 初始化 Android 原生库。统一测试替身并使用有界等待，再跑全量验证。
 4b · ee5c1f2 后，恢复 UI 两项已通过。264 项中仅新增启停测试触发 Robolectric 的 Room 远程服务空组件名，按其他单进程用例隔离跨进程失效通知。Go 规则及 global/node/full 诊断通过。
 4c · 5f307cc 全量 Android 测试 264/264，Lint 0 错误 77 警告。首次本地打包输出仍为 beta.3/265，版本检查拦截，未发布。Helpers.kt 中顶层 Properties 跨 Gradle 构建缓存，改为每次配置读入、及时关闭输入流，重新构建并核验 beta.4/270。
+
+4d · 7984d1f 通过本地全量验证。Go 1.26.12 + JDK 17 + NDK 28.2.13676358。./run lib core 和 native_bridge.py 成功。./gradlew --offline --max-workers=2 app:testOssDebugUnitTest app:lintOssRelease app:assemblePreviewRelease 通过，264/264，Lint 0 错误 77 警告。用本机调试证书指纹核验 APK，带 THBOX_APK 和 THBOX_CONFIG_FIXTURES 按 README 标签执行 go test -race -count=1 全量回归。11 份启动配置、7 份 Tailscale 和 3 份严格解析反例、APK 规则库通过。本地调试签名仅用于本地验证。云端使用专属签名。
+
+## 5 · Preview 与设备交接
+
+先推 rainsmen/singbox 的 1.14.12-neko，再推 rainsmen/nekoboxi 的 beta/1.7.1，手动触发 preview.yml。中断后先用 gh run list -R rainsmen/nekoboxi -w preview.yml -b beta/1.7.1 -L 3 确认当前提交是否已有构建，避免重复触发。禁止把本地调试签名 APK 当作云端 Preview 发布。
+
+当前 adb devices 无设备。待 Android 10 和较新 Android 分别验证连接中停止/重启、TUIC 证书、WireGuard 纯 IP 和域名切网、Tailscale 真登录、Yacd、Naive 回退、分流和统计；长时间运行对比内存、文件描述符、耗电和同节点 QUIC BBR 吞吐。记录设备与结果后再决定正式版，不自动触发 release.yml。
