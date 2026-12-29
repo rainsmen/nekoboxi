@@ -61,3 +61,7 @@ beta.4 270 冷启动 541 ms，已有配置列表可见。启动后观察 VpnServ
 Android 12，云端签名 Preview beta.4，核心 1.14.12。WLAN 有全局 IPv6 地址及经 wlan0 的路由，公网 IPv6 ping 2/2。应用内 HTTP 握手按测试顺序为原 Naïve 226 ms、VLESS 62 ms、另外两个 Naïve 165 ms 和 337 ms、切回原 Naïve 228 ms。共 4 节点 5/5 成功，原失败未复现。未抓包确认每条连接实际地址族，不能单凭此结果锁定上次失败根因。首次连接时无线 ADB 短暂掉线，同端口重连成功；后台进程未更换。结束核对已恢复原节点，VPN 关闭。未修改节点内容或卸载应用。
 
 后续仍需另测 Android 10、实际 TUIC 强制解析、WireGuard 切网、Tailscale、Naïve 两种实现回退、Yacd 和长期性能。以上是短时连接测试，不代表全部设备验收通过。
+
+## Beta Release
+
+用户授权发布 1.7.1-beta.4 预发布版。已比对 beta.3 和 1.7.0 的 build-evidence，包名、正式证书及历史链一致，版本码 265/250 → 270。使用 release.yml 的签名和发布前验证，保留稳定版标记。
