@@ -50,3 +50,14 @@
 云端 [Preview #52429869257](https://github.com/rainsmen/nekoboxi/actions/runs/52429869257) 成功。已下载 APKs 并独立核对仓库指定的 Preview 证书、包名、版本、ABI、快捷方式及规则库。签名包位于 app/build/verified-preview/52429869257/，可用 gh run download 52429869257 -R rainsmen/nekoboxi -n APKs 在空目录恢复。APK SHA-256 为 85faf94bec58b41f3e77dc71cc7e364a36c61b9ead3a1169d466981cf964d81f。更新 GeoSite 后本地 264 项 Android 测试、Lint、APK 加载及 Go 竞态回归也再次通过。运行代码和锁文件对应 1f97451，其后只补日志。
 
 下一步仅剩设备与长期性能验收，按第 5 节执行。未发布正式版本。当前 Lint 仍有 77 条本地离线警告。工作区原先的未跟踪资料未提交。
+## Android 12 真机验证
+M2006J10C，arm64。初始独立包 beta.3 (265)、Preview 1.6.0 (245)，无活动 VPN。仅操作 Preview，先检查签名。
+Preview 同签名 adb install -r 覆盖成功，未卸载或清数据，beta.3 独立包不变。
+beta.4 270 冷启动 541 ms，已有配置列表可见。启动后观察 VpnService isForeground=true，后台 PSS 40304→78710 KiB；随后无线 ADB 掉线，不能据此前台状态判定隧道可用。
+重连后观察到 tun0 UP，原 Naïve 节点两次应用内测试显示网络不可用，断开后 tun0 消失。切换 VLESS 后无线调试再次断开，未确认恢复原节点。用户反馈当时 IPv6 获取异常；恢复调试后先确认 WLAN IPv6、复测并恢复原选择。
+
+### 2026-12-29 · WLAN IPv6 恢复后复测
+
+Android 12，云端签名 Preview beta.4，核心 1.14.12。WLAN 有全局 IPv6 地址及经 wlan0 的路由，公网 IPv6 ping 2/2。应用内 HTTP 握手按测试顺序为原 Naïve 226 ms、VLESS 62 ms、另外两个 Naïve 165 ms 和 337 ms、切回原 Naïve 228 ms。共 4 节点 5/5 成功，原失败未复现。未抓包确认每条连接实际地址族，不能单凭此结果锁定上次失败根因。首次连接时无线 ADB 短暂掉线，同端口重连成功；后台进程未更换。结束核对已恢复原节点，VPN 关闭。未修改节点内容或卸载应用。
+
+后续仍需另测 Android 10、实际 TUIC 强制解析、WireGuard 切网、Tailscale、Naïve 两种实现回退、Yacd 和长期性能。以上是短时连接测试，不代表全部设备验收通过。
