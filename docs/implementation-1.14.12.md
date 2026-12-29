@@ -65,3 +65,6 @@ Android 12，云端签名 Preview beta.4，核心 1.14.12。WLAN 有全局 IPv6 
 ## Beta Release
 
 用户授权发布 1.7.1-beta.4 预发布版。已比对 beta.3 和 1.7.0 的 build-evidence，包名、正式证书及历史链一致，版本码 265/250 → 270。使用 release.yml 的签名和发布前验证，保留稳定版标记。
+Release 构建 52437232248，提交 78e2b7166aad2885c446af25f4b016fcf698993c。
+首次 APK 构建遇 Maven Central HTTP 429，重跑失败任务，保留签名检查。
+已发布并下载复验，包名、版本码、v3 签名及轮换链一致，SHA-256 6eb07bb6b2c452b7d4ca9f47017215aa1f60fc89d08b5f708412372785b67579 与构建证据相符。未对用户手机执行覆盖安装。
